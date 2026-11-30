@@ -12,6 +12,7 @@ import io.apitomy.axiom.core.entities.StreamEventEntity;
 import io.apitomy.axiom.core.entities.ThreadEntryEntity;
 import io.apitomy.axiom.core.entities.WorkflowRunEntity;
 import io.apitomy.axiom.core.events.SseEvent;
+import io.apitomy.axiom.core.events.StreamEventPersisted;
 import io.apitomy.axiom.core.events.model.RoutingRule;
 import io.apitomy.axiom.core.filters.SubscriptionFilterResult;
 import io.apitomy.axiom.core.filters.SubscriptionFilterEvaluator;
@@ -25,8 +26,12 @@ import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -35,8 +40,16 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * Processes stream events against enabled subscriptions using a durable
@@ -51,6 +64,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       evaluate the filter, create a ledger entry, route if matched</li>
  *   <li>Retry "failed" ledger entries whose backoff delay has passed</li>
  * </ol>
+ *
+ * <p>Ticks run when work arrives: a committed stream event, a manual retry or a subscription
+ * change wakes the orchestrator ({@code axiom.stream-pipeline.wake-on-ingest}). The scheduled
+ * tick ({@code axiom.stream-pipeline.poll-interval}) is a safety net and drives automatic
+ * retries. Ticks never overlap, and run again at once while a full batch was found.</p>
+ *
+ * <p>Each subscription that has caught up keeps an in-memory cursor, so a tick only scans the
+ * events ingested since the subscription's last scan (minus
+ * {@code axiom.stream-pipeline.ingest-grace}) instead of every event since its
+ * {@code processEventsFrom}. Every subscription is scanned fully on the first tick, after it is
+ * changed or re-enabled, and every {@code axiom.stream-pipeline.full-scan-interval}.</p>
  */
 @ApplicationScoped
 public class EventStreamOrchestrator {
@@ -113,8 +137,83 @@ public class EventStreamOrchestrator {
     @ConfigProperty(name = "axiom.stream-pipeline.retry-max-delay", defaultValue = "1h")
     Duration retryMaxDelay;
 
+    /**
+     * How far before a subscription's cursor an incremental scan starts. An event's
+     * {@code createdOn} is set before its transaction commits, so an event can become visible
+     * after a scan that started later than its {@code createdOn}; the grace period covers that lag.
+     */
+    @ConfigProperty(name = "axiom.stream-pipeline.ingest-grace", defaultValue = "5m")
+    Duration ingestGrace;
+
+    /**
+     * How often every subscription is scanned fully (all events since its
+     * {@code processEventsFrom}), as a safety net for events the incremental scans missed.
+     */
+    @ConfigProperty(name = "axiom.stream-pipeline.full-scan-interval", defaultValue = "1h")
+    Duration fullScanInterval;
+
+    /**
+     * Whether committed stream events (and manual retries, subscription changes) wake the
+     * orchestrator at once. When false only the scheduled tick
+     * ({@code axiom.stream-pipeline.poll-interval}) processes events.
+     */
+    @ConfigProperty(name = "axiom.stream-pipeline.wake-on-ingest", defaultValue = "true")
+    boolean wakeOnIngest;
+
+    @Inject
+    TransactionSynchronizationRegistry txRegistry;
+
+    /**
+     * Held while ticks run, by the scheduler or the wake-up thread: ticks never overlap.
+     */
+    private final AtomicBoolean running = new AtomicBoolean();
+
+    /**
+     * Set by a wake-up request; the running (or next) drain runs one more tick for it.
+     */
+    private final AtomicBoolean wakeRequested = new AtomicBoolean();
+
+    /**
+     * The thread woken ticks run on; created on the first wake-up.
+     */
+    private ExecutorService wakeExecutor;
+
     private volatile boolean shuttingDown = false;
     private volatile boolean startupRecoveryDone = false;
+
+    /**
+     * When the last full scan of all subscriptions started; null before the first one.
+     */
+    volatile Instant lastFullScanAt;
+
+    /**
+     * Scan cursors of the enabled subscriptions that have caught up, by subscription id.
+     * In memory only: after a restart every subscription is scanned fully once.
+     */
+    private final Map<Long, ScanCursor> cursors = new ConcurrentHashMap<>();
+
+    /**
+     * Where an incremental scan of a subscription starts. Every event ingested before
+     * {@code scannedAt} had a ledger entry for the subscription when the scan that set the
+     * cursor ended (up to the grace period). Only valid while the subscription is unchanged.
+     *
+     * @param scannedAt         when the scan that caught up started
+     * @param modifiedOn        the subscription's {@code modifiedOn} at that scan
+     * @param processEventsFrom the subscription's {@code processEventsFrom} at that scan
+     */
+    record ScanCursor(Instant scannedAt, Instant modifiedOn, Instant processEventsFrom) {
+
+        /**
+         * Whether the cursor still applies to the subscription.
+         *
+         * @param sub the subscription as loaded by the current tick
+         * @return true when the subscription has not changed since the cursor was set
+         */
+        boolean appliesTo(SubscriptionWithFilters sub) {
+            return Objects.equals(modifiedOn, sub.modifiedOn())
+                    && Objects.equals(processEventsFrom, sub.processEventsFrom());
+        }
+    }
 
     /**
      * Fails startup when the retry configuration is invalid (rather than clamping it, so a
@@ -152,6 +251,11 @@ public class EventStreamOrchestrator {
     @PreDestroy
     void onShutdown() {
         shuttingDown = true;
+        synchronized (this) {
+            if (wakeExecutor != null) {
+                wakeExecutor.shutdown();
+            }
+        }
     }
 
     /**
@@ -181,15 +285,122 @@ public class EventStreamOrchestrator {
         return delay.compareTo(retryMaxDelay) > 0 ? retryMaxDelay : delay;
     }
 
-    @Scheduled(every = "${axiom.stream-pipeline.poll-interval:5s}",
+    @Scheduled(every = "${axiom.stream-pipeline.poll-interval:60s}",
                concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void processNewEvents() {
-        if (shuttingDown) return;
-        try {
-            runTick();
-        } finally {
-            notifyLedgerChanges();
+        if (!running.compareAndSet(false, true)) {
+            // A woken run is in progress: make it run once more instead
+            wakeRequested.set(true);
+            return;
         }
+        try {
+            drain();
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * Wakes the orchestrator when a stream event was committed, so it is processed at once
+     * rather than on the next scheduled tick.
+     *
+     * @param persisted the committed stream event
+     */
+    void onStreamEventPersisted(@Observes(during = TransactionPhase.AFTER_SUCCESS)
+                                StreamEventPersisted persisted) {
+        requestTick();
+    }
+
+    /**
+     * Asks for a tick on the orchestrator's own thread, without waiting for it. Requests are
+     * coalesced: while a tick runs, any number of requests make it run once more. Does nothing
+     * when {@code axiom.stream-pipeline.wake-on-ingest} is false (then only the scheduled tick
+     * processes events).
+     */
+    public void requestTick() {
+        if (!wakeOnIngest || shuttingDown) return;
+        wakeRequested.set(true);
+        if (running.compareAndSet(false, true)) {
+            try {
+                wakeExecutor().execute(() -> {
+                    try {
+                        drain();
+                    } finally {
+                        release();
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                running.set(false); // shutting down
+            }
+        }
+    }
+
+    /**
+     * Calls {@link #requestTick()} once the current transaction commits (at once when there
+     * is none), so the tick sees the transaction's changes.
+     */
+    public void requestTickAfterCommit() {
+        if (!wakeOnIngest) return;
+        if (txRegistry.getTransactionStatus() != Status.STATUS_ACTIVE) {
+            requestTick();
+            return;
+        }
+        txRegistry.registerInterposedSynchronization(new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status == Status.STATUS_COMMITTED) {
+                    requestTick();
+                }
+            }
+        });
+    }
+
+    /**
+     * Runs ticks until there is no more work: again at once while a tick found a full batch
+     * and made progress, or a wake-up was requested while it ran. Must hold {@link #running}.
+     */
+    private void drain() {
+        boolean again = true;
+        while (again && !shuttingDown) {
+            wakeRequested.set(false);
+            try {
+                // No progress on a full batch means every pair failed to be recorded: wait for
+                // the next tick rather than spin
+                again = runTick() && ledgerChanges.get() > 0;
+            } catch (RuntimeException e) {
+                LOG.error("Stream pipeline tick failed", e);
+                again = false;
+            } finally {
+                notifyLedgerChanges();
+            }
+            again |= wakeRequested.get();
+        }
+    }
+
+    /**
+     * Releases {@link #running}; when a wake-up was requested after the last check, starts a
+     * new run for it.
+     */
+    private void release() {
+        running.set(false);
+        if (wakeRequested.get()) {
+            requestTick();
+        }
+    }
+
+    private synchronized ExecutorService wakeExecutor() {
+        if (wakeExecutor == null) {
+            wakeExecutor = Executors.newSingleThreadExecutor(r -> {
+                Thread thread = new Thread(r, "stream-pipeline");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        return wakeExecutor;
     }
 
     /**
@@ -204,7 +415,12 @@ public class EventStreamOrchestrator {
         }
     }
 
-    private void runTick() {
+    /**
+     * Runs one pass over the enabled subscriptions.
+     *
+     * @return true if a full batch was found, so more work may be waiting
+     */
+    private boolean runTick() {
         // Entries attempted during this tick (by the first pass) are never retried in it
         Instant tickStart = Instant.now();
 
@@ -235,29 +451,55 @@ public class EventStreamOrchestrator {
         // Load enabled subscriptions
         List<SubscriptionWithFilters> subscriptions = QuarkusTransaction.requiringNew()
                 .call(this::loadSubscriptions);
-        if (subscriptions.isEmpty()) return;
+
+        // A subscription that is disabled or deleted loses its cursor, so it is scanned
+        // fully once it is enabled again
+        Set<Long> enabledIds = subscriptions.stream().map(SubscriptionWithFilters::id)
+                .collect(Collectors.toSet());
+        cursors.keySet().retainAll(enabledIds);
+        if (subscriptions.isEmpty()) return false;
+
+        boolean fullScan = lastFullScanAt == null
+                || !tickStart.isBefore(lastFullScanAt.plus(fullScanInterval));
+        if (fullScan) {
+            lastFullScanAt = tickStart;
+        }
 
         // Process new (event, subscription) pairs that have no ledger entry
-        processUnledgeredPairs(subscriptions);
+        boolean more = processUnledgeredPairs(subscriptions, fullScan);
 
         // Retry failed entries that are due
         if (!shuttingDown) {
-            retryFailedEntries(subscriptions, tickStart);
+            more |= retryFailedEntries(subscriptions, tickStart);
         }
+        return more;
     }
 
     /**
      * Finds stream events that have at least one enabled subscription without
-     * a ledger entry, and processes those pairs.
+     * a ledger entry, and processes those pairs. A subscription with a valid cursor is scanned
+     * incrementally (only events ingested since its cursor, minus the grace period); the others,
+     * and all of them on a full scan, are scanned from their {@code processEventsFrom}.
+     *
+     * @param subscriptions the enabled subscriptions
+     * @param fullScan      whether to ignore the cursors
+     * @return true if a full batch was found for a subscription
      */
-    private void processUnledgeredPairs(List<SubscriptionWithFilters> subscriptions) {
+    private boolean processUnledgeredPairs(List<SubscriptionWithFilters> subscriptions,
+                                           boolean fullScan) {
+        boolean more = false;
         for (SubscriptionWithFilters sub : subscriptions) {
             if (shuttingDown) break;
+
+            ScanCursor cursor = fullScan ? null : cursors.get(sub.id);
+            Instant ingestedSince = cursor != null && cursor.appliesTo(sub)
+                    ? cursor.scannedAt().minus(ingestGrace) : null;
+            Instant scanStart = Instant.now();
 
             // Every failure creates a ledger entry, so a failing pair leaves this query
             // and is retried (with backoff and a cap) by the retry pass only.
             List<StreamEventEntity> unprocessed = QuarkusTransaction.requiringNew().call(() ->
-                    findUnledgeredEvents(sub.processEventsFrom, sub.id));
+                    findUnledgeredEvents(sub.processEventsFrom, sub.id, ingestedSince));
 
             for (StreamEventEntity event : unprocessed) {
                 if (shuttingDown) break;
@@ -265,14 +507,45 @@ public class EventStreamOrchestrator {
                     processEventForSubscription(event, sub);
                 }
             }
+            if (shuttingDown) break;
+
+            if (unprocessed.size() >= BATCH_SIZE) {
+                // Not caught up: scan fully until it is (a full scan may have found a backlog
+                // that is older than the cursor window)
+                cursors.remove(sub.id);
+                more = true;
+            } else {
+                cursors.put(sub.id, new ScanCursor(scanStart, sub.modifiedOn, sub.processEventsFrom));
+            }
         }
+        return more;
     }
 
     /**
      * Finds up to {@link #BATCH_SIZE} stream events, oldest first, that have no ledger entry
-     * for the given subscription. Filters by the event's {@code timestamp} (when it occurred
-     * in the source system), not {@code createdOn} (when Axiom ingested it). Must be called
-     * within a transaction.
+     * for the given subscription. Must be called within a transaction.
+     *
+     * @param processEventsFrom the earliest event timestamp to consider
+     * @param subscriptionId the subscription to check ledger entries for
+     * @return the unledgered events, ordered by timestamp
+     * @see #findUnledgeredEvents(Instant, Long, Instant)
+     */
+    List<StreamEventEntity> findUnledgeredEvents(Instant processEventsFrom, Long subscriptionId) {
+        return findUnledgeredEvents(processEventsFrom, subscriptionId, null);
+    }
+
+    /**
+     * Finds up to {@link #BATCH_SIZE} stream events that have no ledger entry for the given
+     * subscription. Filters by the event's {@code timestamp} (when it occurred in the source
+     * system), not {@code createdOn} (when Axiom ingested it). Must be called within a
+     * transaction.
+     * <p>
+     * A full scan ({@code ingestedSince} null) returns the oldest events by {@code timestamp}
+     * and walks the timestamp index over every event since {@code processEventsFrom}, loading
+     * each row. An incremental scan also requires {@code createdOn >= ingestedSince} and is
+     * ordered by {@code createdOn} first: H2 then walks the {@code created_on} index over the
+     * recently ingested events only (with the timestamp order it would still walk the timestamp
+     * index, and so every event).
      * <p>
      * Uses a correlated {@code NOT EXISTS}, which is one unique-index lookup on
      * {@code (event_id, subscription_id)} per event. Do not use {@code NOT IN}: H2 re-runs an
@@ -280,15 +553,25 @@ public class EventStreamOrchestrator {
      * statement started (e.g. by a concurrent cleanup commit), which is quadratic (#703).
      *
      * @param processEventsFrom the earliest event timestamp to consider
-     * @param subscriptionId the subscription to check ledger entries for
-     * @return the unledgered events, ordered by timestamp
+     * @param subscriptionId    the subscription to check ledger entries for
+     * @param ingestedSince     the earliest ingest time to consider, or null for a full scan
+     * @return the unledgered events
      */
-    List<StreamEventEntity> findUnledgeredEvents(Instant processEventsFrom, Long subscriptionId) {
+    List<StreamEventEntity> findUnledgeredEvents(Instant processEventsFrom, Long subscriptionId,
+                                                 Instant ingestedSince) {
+        String unledgered = "NOT EXISTS (SELECT 1 FROM EventProcessingLedgerEntity l "
+                + "WHERE l.eventId = e.id AND l.subscriptionId = ?2)";
+        if (ingestedSince == null) {
+            return StreamEventEntity.<StreamEventEntity>find(
+                    "FROM StreamEventEntity e WHERE e.timestamp >= ?1 AND " + unledgered
+                    + " ORDER BY e.timestamp ASC",
+                    processEventsFrom, subscriptionId)
+                    .page(0, BATCH_SIZE).list();
+        }
         return StreamEventEntity.<StreamEventEntity>find(
-                "FROM StreamEventEntity e WHERE e.timestamp >= ?1 AND NOT EXISTS ("
-                + "SELECT 1 FROM EventProcessingLedgerEntity l "
-                + "WHERE l.eventId = e.id AND l.subscriptionId = ?2) ORDER BY e.timestamp ASC",
-                processEventsFrom, subscriptionId)
+                "FROM StreamEventEntity e WHERE e.createdOn >= ?3 AND e.timestamp >= ?1 AND "
+                + unledgered + " ORDER BY e.createdOn ASC, e.timestamp ASC",
+                processEventsFrom, subscriptionId, ingestedSince)
                 .page(0, BATCH_SIZE).list();
     }
 
@@ -353,9 +636,11 @@ public class EventStreamOrchestrator {
      * Retries {@code failed} ledger entries whose next attempt is due. Entries attempted
      * since {@code tickStart} (by this tick's first pass) are excluded, so an entry runs at
      * most once per tick whatever the configured delay.
+     *
+     * @return true if a full batch of due entries was found
      */
-    private void retryFailedEntries(List<SubscriptionWithFilters> subscriptions,
-                                    Instant tickStart) {
+    private boolean retryFailedEntries(List<SubscriptionWithFilters> subscriptions,
+                                       Instant tickStart) {
         List<EventProcessingLedgerEntity> failedEntries = QuarkusTransaction.requiringNew().call(() ->
             EventProcessingLedgerEntity.<EventProcessingLedgerEntity>find(
                 "status = ?1 AND nextAttemptAt <= ?2 "
@@ -370,6 +655,7 @@ public class EventStreamOrchestrator {
                 retryFailedEntry(entry, subscriptions);
             }
         }
+        return failedEntries.size() >= BATCH_SIZE;
     }
 
     /**
@@ -653,7 +939,7 @@ public class EventStreamOrchestrator {
      * @throws IllegalStateException if the entry is neither failed nor exhausted
      */
     public EventProcessingLedgerEntity retryNow(Long ledgerId) {
-        return QuarkusTransaction.requiringNew().call(() -> {
+        EventProcessingLedgerEntity retried = QuarkusTransaction.requiringNew().call(() -> {
             // A single conditional update: an attempt started concurrently (status pending)
             // is never made due again nor has its attempt count rolled back.
             // Re-evaluating a filter is not a routing attempt: a filter_error entry restarts its
@@ -675,6 +961,10 @@ public class EventStreamOrchestrator {
                     entry.eventId, entry.subscriptionId, entry.attemptCount);
             return entry;
         });
+        if (retried != null) {
+            requestTick(); // committed: process the retry now rather than on the next tick
+        }
+        return retried;
     }
 
     // ── Routing ─────────────────────────────────────────────────

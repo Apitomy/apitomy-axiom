@@ -116,7 +116,10 @@ allowlist.
 
 | Property | Default | Description |
 |----------|---------|--------------|
-| `axiom.stream-pipeline.poll-interval` | `5s` | How often the event stream orchestrator evaluates unprocessed (event, subscription) pairs |
+| `axiom.stream-pipeline.poll-interval` | `60s` | How often the event stream orchestrator runs its scheduled tick: a safety net for wake-ups, and the cadence of automatic retries of failed entries |
+| `axiom.stream-pipeline.wake-on-ingest` | `true` | Process new stream events, manual retries and subscription changes as soon as they are committed. When `false`, only the scheduled tick processes events |
+| `axiom.stream-pipeline.ingest-grace` | `5m` | How far before a subscription's last scan an incremental scan starts, to catch events committed late |
+| `axiom.stream-pipeline.full-scan-interval` | `1h` | How often every subscription is scanned over all events since its `processEventsFrom`, rather than only recently ingested events |
 | `axiom.stream-pipeline.max-attempts` | `3` | Maximum routing attempts (first try plus retries) for an (event, subscription) pair; when the last allowed attempt fails the ledger entry becomes `exhausted` and is no longer retried automatically (it can be retried manually, which allows one more attempt). |
 | `axiom.stream-pipeline.retry-initial-delay` | `30s` | Delay before the first retry of a failed entry; each later retry doubles it (exponential backoff). Quarkus duration format (`30s`, `5m`, `PT30S`) |
 | `axiom.stream-pipeline.retry-max-delay` | `1h` | Upper bound of the delay between two attempts |
