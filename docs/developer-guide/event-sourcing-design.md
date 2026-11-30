@@ -99,10 +99,28 @@ expression, each routing rule executes in order. There are exactly two routing t
 A subscription with no routing rules matches events silently (useful for previewing
 matches before committing to a routing destination).
 
-Event processing is driven by `EventStreamOrchestrator`, a scheduled job that runs every
-`axiom.stream-pipeline.poll-interval` (default 5s). Each tick evaluates new events against enabled
+Event processing is driven by `EventStreamOrchestrator`. Each tick evaluates new events against enabled
 subscriptions, records the result in the processing ledger (below), runs the routing rules of matching
 subscriptions, and then retries failed ledger entries that are due.
+
+Ticks are driven by work rather than by polling. A committed stream event (observed after commit through
+`StreamEventPersisted`), a manual retry, and a subscription create or update wake the orchestrator, which
+runs a tick at once on its own thread (`axiom.stream-pipeline.wake-on-ingest`, default `true`). Wake-up
+requests that arrive while a tick runs are coalesced into one more tick, and ticks never overlap. A tick
+that finds a full batch (50 events) runs again at once. The scheduled tick, every
+`axiom.stream-pipeline.poll-interval` (default 60s), is a safety net and drives automatic retries, so a
+failed entry is retried up to one poll interval after its backoff delay has passed.
+
+Ticks scan incrementally. Each subscription that has caught up keeps an in-memory cursor (the time its
+last complete scan started). The next tick only looks at events ingested (`created_on`) since the cursor,
+minus `axiom.stream-pipeline.ingest-grace` (default 5m). The grace period covers events whose transaction
+committed after a scan had already started. Such a scan walks the `created_on` index over recent events
+only, instead of every event since the subscription's `processEventsFrom`, which loads every event row.
+A subscription is scanned fully on the first tick after startup, after it is changed (`modifiedOn` or
+`processEventsFrom`) or re-enabled, while it has a backlog or a pair that could not be recorded, and every
+`axiom.stream-pipeline.full-scan-interval` (default 1h) as a safety net. An event whose transaction took
+longer than the grace period to commit (or that the cursor missed after the clock jumped back by more than
+the grace period) is still processed, but by the next full scan, up to `full-scan-interval` later.
 
 ### Starting a run from an event
 

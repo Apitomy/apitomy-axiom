@@ -129,6 +129,7 @@ public class SubscriptionsResourceImpl implements SubscriptionsResource {
         entity.createdOn = now;
         entity.modifiedOn = now;
         entity.persist();
+        orchestrator.requestTickAfterCommit();
         return toBean(entity);
     }
 
@@ -160,6 +161,7 @@ public class SubscriptionsResourceImpl implements SubscriptionsResource {
                         subscriptionId, due);
             }
         }
+        orchestrator.requestTickAfterCommit();
         return toBean(entity);
     }
 
