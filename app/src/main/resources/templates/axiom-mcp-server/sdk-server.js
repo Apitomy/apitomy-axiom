@@ -239,7 +239,7 @@ async function main() {
         axiomApiUrl: AXIOM_API_URL,
     });
 
-    const server = new Server({ name: "axiom-sdk", version: "3.0.8-SNAPSHOT" }, {
+    const server = new Server({ name: "axiom-sdk", version: "3.0.8" }, {
         capabilities: { tools: {} }
     });
 
