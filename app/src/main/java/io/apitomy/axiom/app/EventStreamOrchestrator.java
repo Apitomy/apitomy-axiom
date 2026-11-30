@@ -19,6 +19,8 @@ import io.apitomy.axiom.core.filters.SubscriptionFilterEvaluator;
 import io.apitomy.axiom.core.logging.LogContext;
 import io.apitomy.axiom.core.services.WorkspaceService;
 import io.apitomy.axiom.core.tracing.TraceContext;
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.ManagedContext;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
@@ -47,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -251,9 +254,19 @@ public class EventStreamOrchestrator {
     @PreDestroy
     void onShutdown() {
         shuttingDown = true;
+        ExecutorService executor;
         synchronized (this) {
-            if (wakeExecutor != null) {
-                wakeExecutor.shutdown();
+            executor = wakeExecutor;
+        }
+        if (executor != null) {
+            executor.shutdown();
+            try {
+                // A tick stops at its next check of shuttingDown; let it finish its current pair
+                if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+                    LOG.warn("Stream pipeline tick still running at shutdown");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
         }
     }
@@ -289,9 +302,7 @@ public class EventStreamOrchestrator {
                concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void processNewEvents() {
         if (!running.compareAndSet(false, true)) {
-            // A woken run is in progress: make it run once more instead
-            wakeRequested.set(true);
-            return;
+            return; // a woken run is in progress: it does what this tick would do
         }
         try {
             drain();
@@ -323,9 +334,13 @@ public class EventStreamOrchestrator {
         if (running.compareAndSet(false, true)) {
             try {
                 wakeExecutor().execute(() -> {
+                    // Same environment as a @Scheduled tick, which runs in a request context
+                    ManagedContext requestContext = Arc.container().requestContext();
+                    requestContext.activate();
                     try {
                         drain();
                     } finally {
+                        requestContext.terminate();
                         release();
                     }
                 });
@@ -387,6 +402,7 @@ public class EventStreamOrchestrator {
      */
     private void release() {
         running.set(false);
+        // A no-op when wake-on-ingest is off: the next scheduled tick does the work then
         if (wakeRequested.get()) {
             requestTick();
         }
@@ -501,19 +517,21 @@ public class EventStreamOrchestrator {
             List<StreamEventEntity> unprocessed = QuarkusTransaction.requiringNew().call(() ->
                     findUnledgeredEvents(sub.processEventsFrom, sub.id, ingestedSince));
 
+            boolean allRecorded = true;
             for (StreamEventEntity event : unprocessed) {
                 if (shuttingDown) break;
                 try (LogContext ignored = LogContext.create().eventId(event.id)) {
-                    processEventForSubscription(event, sub);
+                    allRecorded &= processEventForSubscription(event, sub);
                 }
             }
             if (shuttingDown) break;
 
-            if (unprocessed.size() >= BATCH_SIZE) {
+            if (unprocessed.size() >= BATCH_SIZE || !allRecorded) {
                 // Not caught up: scan fully until it is (a full scan may have found a backlog
-                // that is older than the cursor window)
+                // that is older than the cursor window, and a pair that could not be recorded
+                // must not fall out of the window)
                 cursors.remove(sub.id);
-                more = true;
+                more |= unprocessed.size() >= BATCH_SIZE;
             } else {
                 cursors.put(sub.id, new ScanCursor(scanStart, sub.modifiedOn, sub.processEventsFrom));
             }
@@ -580,9 +598,12 @@ public class EventStreamOrchestrator {
      * and routes if matched. Each step runs in its own transaction. A failure before the
      * entry exists (building the event context, evaluating the filter) creates a failed
      * entry, so it is retried with backoff and counts toward the cap like any other.
+     *
+     * @return false if the pair may still have no ledger entry (an unexpected failure), so it
+     *         must be found again by a later scan
      */
-    private void processEventForSubscription(StreamEventEntity event,
-                                              SubscriptionWithFilters sub) {
+    private boolean processEventForSubscription(StreamEventEntity event,
+                                                SubscriptionWithFilters sub) {
         Map<String, Object> eventMap;
         boolean matched;
         try {
@@ -593,7 +614,7 @@ public class EventStreamOrchestrator {
                 if (ledgerId != null) {
                     recordFilterError(ledgerId, event.id, sub, result.errorMessage());
                 }
-                return;
+                return true;
             }
             matched = result.matched();
         } catch (Exception e) {
@@ -605,19 +626,20 @@ public class EventStreamOrchestrator {
             } catch (Exception inner) {
                 LOG.errorf(inner, "Failed to record processing failure of event %s for "
                         + "subscription %d", event.id, sub.id);
+                return false;
             }
-            return;
+            return true;
         }
         try {
             if (!matched) {
                 // Create a "skipped" ledger entry so we don't re-evaluate
                 createLedgerEntry(event.id, sub.id, EventProcessingLedgerEntity.SKIPPED);
-                return;
+                return true;
             }
 
             // Create a "pending" ledger entry: this is attempt 1
             Long ledgerId = createLedgerEntry(event.id, sub.id, EventProcessingLedgerEntity.PENDING);
-            if (ledgerId == null) return; // Another entry already exists
+            if (ledgerId == null) return true; // Another entry already exists
 
             // Execute routing rules
             try {
@@ -627,8 +649,10 @@ public class EventStreamOrchestrator {
                 failLedgerEntry(ledgerId, e.getMessage());
                 LOG.warnf(e, "Routing failed for event %s / subscription %d", event.id, sub.id);
             }
+            return true;
         } catch (Exception e) {
             LOG.errorf(e, "Failed to process event %s for subscription %d", event.id, sub.id);
+            return false;
         }
     }
 

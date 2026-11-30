@@ -117,8 +117,10 @@ minus `axiom.stream-pipeline.ingest-grace` (default 5m). The grace period covers
 committed after a scan had already started. Such a scan walks the `created_on` index over recent events
 only, instead of every event since the subscription's `processEventsFrom`, which loads every event row.
 A subscription is scanned fully on the first tick after startup, after it is changed (`modifiedOn` or
-`processEventsFrom`) or re-enabled, while it has a backlog, and every
-`axiom.stream-pipeline.full-scan-interval` (default 1h) as a safety net.
+`processEventsFrom`) or re-enabled, while it has a backlog or a pair that could not be recorded, and every
+`axiom.stream-pipeline.full-scan-interval` (default 1h) as a safety net. An event whose transaction took
+longer than the grace period to commit (or that the cursor missed after the clock jumped back by more than
+the grace period) is still processed, but by the next full scan, up to `full-scan-interval` later.
 
 ### Starting a run from an event
 

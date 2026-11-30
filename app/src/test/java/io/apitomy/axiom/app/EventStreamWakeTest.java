@@ -2,21 +2,25 @@ package io.apitomy.axiom.app;
 
 import io.apitomy.axiom.core.entities.EventProcessingLedgerEntity;
 import io.apitomy.axiom.core.entities.EventSubscriptionEntity;
+import io.apitomy.axiom.core.entities.RoutingOutcomeEntity;
+import io.apitomy.axiom.core.entities.RoutingOutcomeItemEntity;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
+import io.quarkus.arc.ClientProxy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import static io.restassured.RestAssured.given;
@@ -50,11 +54,25 @@ class EventStreamWakeTest {
     SystemEventPublisher systemEventPublisher;
 
     @AfterEach
-    @Transactional
-    void cleanup() {
-        EventProcessingLedgerEntity.deleteAll();
-        StreamEventEntity.deleteAll();
-        EventSubscriptionEntity.deleteAll();
+    void cleanup() throws Exception {
+        // Let the woken run finish before deleting what it may still be processing
+        Object target = ClientProxy.unwrap(orchestrator);
+        Field running = EventStreamOrchestrator.class.getDeclaredField("running");
+        running.setAccessible(true);
+        await("The orchestrator is idle", () -> {
+            try {
+                return !((AtomicBoolean) running.get(target)).get();
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        QuarkusTransaction.requiringNew().run(() -> {
+            RoutingOutcomeItemEntity.deleteAll();
+            RoutingOutcomeEntity.deleteAll();
+            EventProcessingLedgerEntity.deleteAll();
+            StreamEventEntity.deleteAll();
+            EventSubscriptionEntity.deleteAll();
+        });
     }
 
     private Long insertSubscription(String name) {
@@ -128,6 +146,27 @@ class EventStreamWakeTest {
 
         await("The existing event is ledgered for the new subscription",
                 () -> ledgerStatus(eventId, (long) subId) != null);
+    }
+
+    @Test
+    void matchingEventIsRoutedOnTheWakeUpThread() throws Exception {
+        Long subId = QuarkusTransaction.requiringNew().call(() -> {
+            EventSubscriptionEntity sub = new EventSubscriptionEntity();
+            sub.name = "wake-route";
+            sub.enabled = true;
+            sub.filters = "event.type == 'custom.routed'";
+            sub.routing = "[{\"type\": \"workflow-dispatch\"}]";
+            sub.createdOn = Instant.now();
+            sub.modifiedOn = Instant.now();
+            sub.persist();
+            return sub.id;
+        });
+
+        UUID eventId = QuarkusTransaction.requiringNew().call(() -> systemEventPublisher.publish(
+                "sdk", "axiom", "custom.routed", "", "{}", "{}", Instant.now()));
+
+        await("The matching event is routed",
+                () -> EventProcessingLedgerEntity.COMPLETED.equals(ledgerStatus(eventId, subId)));
     }
 
     @Test
