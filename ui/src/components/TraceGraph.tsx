@@ -149,7 +149,7 @@ function TraceGraphInner({ traceId, traceDetail, refreshKey }: TraceGraphProps) 
                 fitView
                 nodesConnectable={false}
                 nodesDraggable={false}
-                colorMode={effectiveTheme}
+                forceColorMode={effectiveTheme}
             >
                 <Background />
                 <Controls />
