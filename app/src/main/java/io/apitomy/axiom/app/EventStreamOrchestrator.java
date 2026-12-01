@@ -1451,9 +1451,7 @@ public class EventStreamOrchestrator {
         log.taskId = taskId;
         log.eventId = eventId;
         log.entryType = entryType;
-        log.summary = summary != null && summary.length() > 1024
-                ? summary.substring(0, 1021) + "..."
-                : summary;
+        log.summary = ActivityLogEntity.truncateSummary(summary);
         log.createdOn = Instant.now();
         log.traceId = traceId;
         log.persist();

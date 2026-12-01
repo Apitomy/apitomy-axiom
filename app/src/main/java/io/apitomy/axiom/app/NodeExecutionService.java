@@ -61,12 +61,29 @@ public class NodeExecutionService {
         CompletableFuture.runAsync(() -> {
             Arc.container().requestContext().activate();
             try (LogContext ignored = TaskExecutionService.taskLogContext(task)) {
-                ScriptExecutionService.RunResult result = runNode(task, null);
-                scriptExecutionService.completeTask(task.id, result.output(), result.exitCode() == 0,
-                        result.executionLog());
-            } catch (Exception e) {
-                LOG.errorf(e, "Node execution failed for task %d", task.id);
-                scriptExecutionService.failTask(task.id, "Node execution error: " + e.getMessage());
+                ScriptExecutionService.RunResult result;
+                try {
+                    result = runNode(task, null);
+                } catch (Exception e) {
+                    LOG.errorf(e, "Node execution failed for task %d", task.id);
+                    scriptExecutionService.failTask(task.id, "Node execution error: " + rootCauseMessage(e));
+                    return;
+                }
+                try {
+                    scriptExecutionService.completeTask(task.id, result.output(), result.exitCode() == 0,
+                            result.executionLog());
+                } catch (Exception e) {
+                    // The action ran; keep its output and log so the real outcome is not lost.
+                    LOG.errorf(e, "Could not record the result of node task %d", task.id);
+                    String reason = rootCauseMessage(e);
+                    try {
+                        scriptExecutionService.completeTask(task.id, recordingFailure(reason, result.output()),
+                                false, result.executionLog());
+                    } catch (Exception again) {
+                        LOG.errorf(again, "Could not record the failure of node task %d", task.id);
+                        scriptExecutionService.failTask(task.id, "Node execution error: " + reason);
+                    }
+                }
             } finally {
                 Arc.container().requestContext().terminate();
             }
@@ -164,6 +181,37 @@ public class NodeExecutionService {
                 workDir.cleanUp();
             }
         }
+    }
+
+    /**
+     * Describes a failure to record a node action's result, keeping the action's own output.
+     *
+     * @param reason the recording failure
+     * @param output the action's output, may be {@code null}
+     * @return the text to store as the task output
+     */
+    static String recordingFailure(String reason, String output) {
+        String message = "Node execution error: could not record the action result: " + reason;
+        return output == null || output.isBlank() ? message : message + "\n\nAction output:\n" + output;
+    }
+
+    /**
+     * Returns the message of the innermost cause, skipping wrappers such as ArC's
+     * "Error invoking subclass method" that carry no useful detail.
+     *
+     * @param e the exception
+     * @return the most specific non-null message available
+     */
+    static String rootCauseMessage(Throwable e) {
+        String message = e.getMessage();
+        Throwable current = e;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+            if (current.getMessage() != null) {
+                message = current.getMessage();
+            }
+        }
+        return message != null ? message : e.getClass().getName();
     }
 
     /**

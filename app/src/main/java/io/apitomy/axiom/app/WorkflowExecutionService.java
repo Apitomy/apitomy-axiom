@@ -1257,7 +1257,7 @@ public class WorkflowExecutionService {
         ActivityLogEntity log = new ActivityLogEntity();
         log.subjectId = subjectId;
         log.entryType = entryType;
-        log.summary = summary;
+        log.summary = ActivityLogEntity.truncateSummary(summary);
         log.createdOn = Instant.now();
         log.traceId = traceId;
         log.persist();
