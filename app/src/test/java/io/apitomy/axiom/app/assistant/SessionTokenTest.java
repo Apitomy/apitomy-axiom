@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriverFactory;
 import io.quarkus.test.InjectMock;
@@ -61,10 +62,10 @@ class SessionTokenTest {
     @Test
     void tokenIsPassedToAssistantMcpServer() throws IOException {
         AssistantSession session = manager.getSession(sessionId);
-        JsonNode config = new ObjectMapper().readTree(
+        JsonNode config = new JsonMapper().readTree(
                 Files.readString(session.getSessionDirectory().resolve("mcp-config.json")));
         assertEquals(session.getMcpToken(),
-                config.path("mcpServers").path("axiom").path("env").path("AXIOM_SESSION_TOKEN").asText());
+                config.path("mcpServers").path("axiom").path("env").path("AXIOM_SESSION_TOKEN").asString());
     }
 
     @Test
@@ -98,13 +99,13 @@ class SessionTokenTest {
     @Test
     void sessionEventsAreJournaled() throws IOException {
         AssistantSession session = manager.getSession(sessionId);
-        com.fasterxml.jackson.databind.node.ObjectNode data = new ObjectMapper().createObjectNode();
+        tools.jackson.databind.node.ObjectNode data = new JsonMapper().createObjectNode();
         data.put("text", "journal me");
         session.addEvent(new AssistantEventParser.SseEvent("assistant_text", data));
         manager.journal(sessionId).flush();
         java.util.List<AssistantEventParser.SseEvent> loaded = HistoryJournal.load(
-                session.getSessionDirectory().resolve(HistoryJournal.FILE_NAME), new ObjectMapper());
-        assertEquals("journal me", loaded.get(loaded.size() - 1).data().path("text").asText());
+                session.getSessionDirectory().resolve(HistoryJournal.FILE_NAME), new JsonMapper());
+        assertEquals("journal me", loaded.get(loaded.size() - 1).data().path("text").asString());
     }
 
     @Test

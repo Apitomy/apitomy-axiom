@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.WorkflowTemplates;
 import io.apitomy.axiom.app.expressions.ExpressionService;
 import io.apitomy.flow.changeset.ChangeSetResult;
@@ -25,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class WorkbenchReferenceTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private static JsonNode template() throws Exception {
         try (InputStream is = WorkbenchReferenceTest.class.getResourceAsStream(
@@ -36,14 +37,14 @@ class WorkbenchReferenceTest {
 
     @Test
     void newWorkflowsDeclareSubjectAndEventBothRequired() {
-        com.fasterxml.jackson.databind.node.ObjectNode wf =
-                io.apitomy.axiom.app.WorkflowTemplates.emptyWorkflow("X", new com.fasterxml.jackson.databind.ObjectMapper());
-        com.fasterxml.jackson.databind.JsonNode inputs = wf.path("nodes").get(0).path("config").path("inputs");
+        tools.jackson.databind.node.ObjectNode wf =
+                io.apitomy.axiom.app.WorkflowTemplates.emptyWorkflow("X", new JsonMapper());
+        tools.jackson.databind.JsonNode inputs = wf.path("nodes").get(0).path("config").path("inputs");
         assertEquals(2, inputs.size());
-        assertEquals("subject", inputs.get(0).path("name").asText());
-        assertEquals("object", inputs.get(0).path("type").asText());
+        assertEquals("subject", inputs.get(0).path("name").asString());
+        assertEquals("object", inputs.get(0).path("type").asString());
         assertTrue(inputs.get(0).path("required").asBoolean());
-        assertEquals("event", inputs.get(1).path("name").asText());
+        assertEquals("event", inputs.get(1).path("name").asString());
         assertTrue(inputs.get(1).path("required").asBoolean());
     }
 
@@ -67,7 +68,7 @@ class WorkbenchReferenceTest {
 
     @Test
     void promptCarriesEveryRule() throws Exception {
-        String prompt = template().path("systemPrompt").asText();
+        String prompt = template().path("systemPrompt").asString();
         for (String rule : List.of(
                 "Edit workflows only with propose_workflow_changes",
                 "as baseRevision",
@@ -104,7 +105,7 @@ class WorkbenchReferenceTest {
     @Test
     void templateAllowsOnlyWorkbenchToolsAndJq() throws Exception {
         for (JsonNode tool : template().path("allowedTools")) {
-            String name = tool.asText();
+            String name = tool.asString();
             assertTrue(name.startsWith("mcp__workbench__") || name.equals("Bash(jq *)"), name);
         }
         assertFalse(template().path("allowedTools").toString().contains("Write"));
@@ -144,7 +145,7 @@ class WorkbenchReferenceTest {
         Matcher json = Pattern.compile("```json\\n(\\{.*?\\})\\n```", Pattern.DOTALL).matcher(reference);
         assertTrue(json.find(), "reference must contain a json example");
         JsonNode workflow = WorkflowTemplates.emptyWorkflow("wf", MAPPER);
-        com.fasterxml.jackson.databind.node.ObjectNode changeSet = (com.fasterxml.jackson.databind.node.ObjectNode) MAPPER.readTree(json.group(1));
+        tools.jackson.databind.node.ObjectNode changeSet = (tools.jackson.databind.node.ObjectNode) MAPPER.readTree(json.group(1));
         changeSet.put("baseRevision", ContentRevision.of(workflow));
         assertInstanceOf(ChangeSetResult.Applied.class, ChangeSets.applyChecked(workflow, changeSet));
         for (String code : List.of("target-missing", "duplicate-id", "edge-endpoint-missing", "malformed", "stale")) {

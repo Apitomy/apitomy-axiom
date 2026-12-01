@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.SchemasResource;
 import io.apitomy.axiom.api.beans.EventSchemaDocument;
 import io.apitomy.axiom.api.beans.EventSchemaSummary;

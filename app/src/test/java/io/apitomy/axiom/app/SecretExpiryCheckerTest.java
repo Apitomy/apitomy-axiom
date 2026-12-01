@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.SecretEntity;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
 import io.apitomy.axiom.core.services.EncryptionService;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @QuarkusTest
 class SecretExpiryCheckerTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final Instant NOW = Instant.parse("2026-11-10T12:00:00Z");
 
     @Inject
@@ -104,9 +105,9 @@ class SecretExpiryCheckerTest {
         assertEquals("axiom", event.source);
         assertEquals("{\"login\":\"system\"}", event.actor);
         JsonNode payload = MAPPER.readTree(event.payload);
-        assertEquals("SECT_SOON", payload.path("secretName").asText());
+        assertEquals("SECT_SOON", payload.path("secretName").asString());
         assertEquals(3, payload.path("daysRemaining").asInt());
-        assertEquals(NOW.plus(Duration.ofDays(3)).toString(), payload.path("expiresOn").asText());
+        assertEquals(NOW.plus(Duration.ofDays(3)).toString(), payload.path("expiresOn").asString());
         assertFalse(event.payload.contains("super-secret-value"));
     }
 

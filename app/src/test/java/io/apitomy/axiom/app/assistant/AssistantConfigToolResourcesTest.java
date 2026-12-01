@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -37,9 +38,9 @@ class AssistantConfigToolResourcesTest {
     @Test
     void configAssistantTemplateAllowsValidateTool() throws IOException {
         String text = resource("/templates/assistant-templates/axiom-config-assistant.json");
-        JsonNode template = new ObjectMapper().readTree(text);
+        JsonNode template = new JsonMapper().readTree(text);
         List<String> allowedTools = new ArrayList<>();
-        template.path("allowedTools").forEach(t -> allowedTools.add(t.asText()));
+        template.path("allowedTools").forEach(t -> allowedTools.add(t.asString()));
         assertTrue(allowedTools.contains("mcp__axiom__axiom_validate_item"), allowedTools.toString());
         assertTrue(allowedTools.contains("mcp__axiom__axiom_list_agents"), allowedTools.toString());
         assertFalse(text.contains("axiom_list_actors"));

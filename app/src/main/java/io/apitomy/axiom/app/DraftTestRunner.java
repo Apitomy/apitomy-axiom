@@ -1,14 +1,16 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.ActionTypeField;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.axiom.core.services.ActionTypeIoValidator;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -148,7 +150,7 @@ public class DraftTestRunner {
      */
     public Result runTool(JsonNode content, Map<String, Object> params, Map<String, String> environment,
                           SubjectEntity subject) {
-        String template = content.path("scriptTemplate").asText("");
+        String template = content.path("scriptTemplate").asString("");
         if (template.isBlank()) {
             return Result.error("The tool has no script to run.", List.of());
         }
@@ -156,7 +158,7 @@ public class DraftTestRunner {
         content.path("parameters").forEach(parameters::add);
         List<String> problems = new ArrayList<>();
         for (JsonNode p : parameters) {
-            String name = p.path("name").asText("");
+            String name = p.path("name").asString("");
             if (p.path("required").asBoolean(false) && params.get(name) == null) {
                 problems.add("Parameter: Missing required parameter '" + name + "'.");
             }
@@ -182,8 +184,8 @@ public class DraftTestRunner {
             pb.environment().putAll(base);
             // A tool gets its own declared environment plus the variables given for this test run.
             Map<String, String> merged = new java.util.LinkedHashMap<>();
-            content.path("environment").fields()
-                    .forEachRemaining(e -> merged.put(e.getKey(), e.getValue().asText("")));
+            content.path("environment").properties().iterator()
+                    .forEachRemaining(e -> merged.put(e.getKey(), e.getValue().asString("")));
             if (environment != null) {
                 merged.putAll(environment);
             }
@@ -198,7 +200,7 @@ public class DraftTestRunner {
             String status = captured.exitCode() == 0 && runProblems.isEmpty() ? "passed" : "failed";
             return new Result(status, null, truncate(captured.stdout()), truncate(captured.stderr()),
                     captured.exitCode(), durationMs, runProblems, null, script);
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             return Result.error("Could not run the tool: " + e.getMessage(), List.of());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -248,7 +250,7 @@ public class DraftTestRunner {
             script = script.replace("{{" + e.getKey() + "}}", value);
         }
         for (JsonNode p : parameters) {
-            String name = p.path("name").asText("");
+            String name = p.path("name").asString("");
             if (!p.path("required").asBoolean(false) && !params.containsKey(name)) {
                 script = script.replace("{{" + name + "_file}}", "").replace("{{" + name + "}}", "");
             }
@@ -275,8 +277,8 @@ public class DraftTestRunner {
         }
         if (value instanceof Map<?, ?> || value instanceof List<?>) {
             try {
-                return new ObjectMapper().writeValueAsString(value);
-            } catch (IOException e) {
+                return new JsonMapper().writeValueAsString(value);
+            } catch (JacksonException e) {
                 return String.valueOf(value);
             }
         }
@@ -293,7 +295,7 @@ public class DraftTestRunner {
         }
         try {
             return objectMapper.readValue(output, MAP);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }
@@ -304,13 +306,13 @@ public class DraftTestRunner {
      */
     private ActionTypeEntity toEntity(JsonNode content) {
         ActionTypeEntity entity = new ActionTypeEntity();
-        entity.name = content.path("name").asText("draft");
-        entity.executionMode = content.path("executionMode").asText("agent");
-        entity.scriptTemplate = content.hasNonNull("scriptTemplate") ? content.path("scriptTemplate").asText() : null;
-        entity.codeTemplate = content.hasNonNull("codeTemplate") ? content.path("codeTemplate").asText() : null;
+        entity.name = content.path("name").asString("draft");
+        entity.executionMode = content.path("executionMode").asString("agent");
+        entity.scriptTemplate = content.hasNonNull("scriptTemplate") ? content.path("scriptTemplate").asString() : null;
+        entity.codeTemplate = content.hasNonNull("codeTemplate") ? content.path("codeTemplate").asString() : null;
         JsonNode environment = content.path("environment");
         entity.environment = environment.isMissingNode() || environment.isNull() ? null
-                : environment.isTextual() ? environment.asText() : environment.toString();
+                : environment.isString() ? environment.asString() : environment.toString();
         entity.inputs = fields(content.path("inputs"));
         entity.outputs = fields(content.path("outputs"));
         return entity;
@@ -319,10 +321,10 @@ public class DraftTestRunner {
     private static List<ActionTypeField> fields(JsonNode array) {
         List<ActionTypeField> out = new ArrayList<>();
         for (JsonNode f : array) {
-            String name = f.path("name").asText("");
+            String name = f.path("name").asString("");
             if (!name.isBlank()) {
-                out.add(new ActionTypeField(name, f.path("type").asText("string"),
-                        f.path("required").asBoolean(false), f.path("description").asText(null)));
+                out.add(new ActionTypeField(name, f.path("type").asString("string"),
+                        f.path("required").asBoolean(false), f.path("description").asString(null)));
             }
         }
         return out;

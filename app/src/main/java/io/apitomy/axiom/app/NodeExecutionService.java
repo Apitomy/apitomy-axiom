@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.ActionTypeField;
 import io.apitomy.axiom.core.entities.SubjectEntity;

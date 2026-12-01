@@ -1,8 +1,9 @@
 package io.apitomy.axiom.core.events.model;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.payloads.IssueCreatedPayload;
 import io.apitomy.axiom.core.events.model.payloads.PushPayload;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NormalizedEventTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @Test
     void issueCreatedEventRoundTrip() throws Exception {
@@ -146,7 +147,7 @@ class NormalizedEventTest {
 
         NormalizedEvent deserialized = mapper.readValue(json, NormalizedEvent.class);
         assertNotNull(deserialized.sourceData());
-        assertEquals("99999", deserialized.sourceData().get("githubEventId").asText());
+        assertEquals("99999", deserialized.sourceData().get("githubEventId").asString());
     }
 
     @Test

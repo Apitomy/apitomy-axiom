@@ -4,9 +4,9 @@ import io.apitomy.axiom.app.mcp.ClaudeMcpConfigWriter;
 import io.apitomy.axiom.app.mcp.McpServerDefinition;
 
 import io.apitomy.axiom.core.config.AxiomHome;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;

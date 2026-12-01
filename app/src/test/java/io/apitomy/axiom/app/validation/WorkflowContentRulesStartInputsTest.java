@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.flow.model.Workflow;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WorkflowContentRulesStartInputsTest {
 
     private static Optional<String> violation(String inputs) throws Exception {
-        Workflow wf = new ObjectMapper().readValue("""
+        Workflow wf = new JsonMapper().readValue("""
             {"id": "w", "name": "W",
              "nodes": [{"id": "s", "type": "start", "name": "Start", "config": {"inputs": %s}, "position": {"x": 0, "y": 0}},
                        {"id": "e", "type": "end", "name": "End", "config": {}, "position": {"x": 0, "y": 100}}],

@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.SecretEntity;
 import io.apitomy.axiom.core.services.EncryptionService;
@@ -41,7 +42,7 @@ class SecretInjectionTest {
     @Inject
     EncryptionService encryptionService;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @BeforeEach
     void createSecrets() {

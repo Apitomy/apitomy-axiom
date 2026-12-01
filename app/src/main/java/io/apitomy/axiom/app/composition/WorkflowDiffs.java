@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -62,7 +62,7 @@ public final class WorkflowDiffs {
             if (copy instanceof ObjectNode objectNode) {
                 objectNode.remove("position");
             }
-            nodes.put(node.path("id").asText(), copy);
+            nodes.put(node.path("id").asString(), copy);
         }
         return nodes;
     }

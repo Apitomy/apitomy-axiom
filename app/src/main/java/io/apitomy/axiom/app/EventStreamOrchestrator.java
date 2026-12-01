@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.ActivityLogEntity;
 import io.apitomy.axiom.core.entities.EventProcessingLedgerEntity;
 import io.apitomy.axiom.core.entities.EventSubscriptionEntity;
@@ -1356,12 +1356,12 @@ public class EventStreamOrchestrator {
         try {
             JsonNode payload = objectMapper.readTree(event.payload);
             // The normalized payload uses "issue.title" or "pullRequest.title"
-            String title = payload.path("issue").path("title").asText(null);
-            if (title == null) title = payload.path("pullRequest").path("title").asText(null);
+            String title = payload.path("issue").path("title").asString(null);
+            if (title == null) title = payload.path("pullRequest").path("title").asString(null);
             subject.name = title != null ? title : event.ref;
 
-            String body = payload.path("issue").path("body").asText(null);
-            if (body == null) body = payload.path("pullRequest").path("body").asText(null);
+            String body = payload.path("issue").path("body").asString(null);
+            if (body == null) body = payload.path("pullRequest").path("body").asString(null);
             subject.body = body;
         } catch (Exception e) {
             subject.name = event.ref;

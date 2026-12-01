@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigValidationException;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.McpServerEntity;
@@ -85,7 +85,7 @@ class McpPackTest {
         importExportService.importPack(pack);
         JsonNode exported = QuarkusTransaction.requiringNew().call(() -> importExportService.serializeTool(
                 io.apitomy.axiom.core.entities.ToolDefinitionEntity.find("name", "mp-tool").firstResult()));
-        assertEquals("plain-token", exported.path("environment").path("T").asText(), exported.toString());
+        assertEquals("plain-token", exported.path("environment").path("T").asString(), exported.toString());
 
         ((ObjectNode) exported.path("environment")).put("T", "other-token");
         ObjectNode update = mapper.createObjectNode();

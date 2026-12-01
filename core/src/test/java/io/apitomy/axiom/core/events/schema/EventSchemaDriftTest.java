@@ -1,8 +1,9 @@
 package io.apitomy.axiom.core.events.schema;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.events.model.Actor;
 import io.apitomy.axiom.core.events.model.Change;
 import io.apitomy.axiom.core.events.model.Commit;
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** Guards against the hand-written schemas drifting from the Java event model. */
 class EventSchemaDriftTest {
 
-    private static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new ObjectMapper());
+    private static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new JsonMapper());
 
     @Test
     void payloadFilesMatchEventTypesExactly() {
@@ -77,7 +78,7 @@ class EventSchemaDriftTest {
         Set<String> components = Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName)
                 .collect(Collectors.toCollection(TreeSet::new));
         Set<String> schemaProps = new TreeSet<>();
-        for (Iterator<String> it = props.fieldNames(); it.hasNext(); ) {
+        for (Iterator<String> it = props.propertyNames().iterator(); it.hasNext(); ) {
             schemaProps.add(it.next());
         }
         for (String c : components) {

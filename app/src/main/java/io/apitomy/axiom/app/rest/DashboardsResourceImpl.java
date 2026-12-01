@@ -1,8 +1,7 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.DashboardsResource;
 import io.apitomy.axiom.app.DashboardValidator;
 import io.apitomy.axiom.api.beans.Dashboard;
@@ -17,6 +16,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -163,7 +163,7 @@ public class DashboardsResourceImpl implements DashboardsResource {
         }
         try {
             return objectMapper.writeValueAsString(tabs);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException("Failed to serialize tabs", 500);
         }
     }
@@ -179,7 +179,7 @@ public class DashboardsResourceImpl implements DashboardsResource {
         try {
             List<DashboardTab> tabs = objectMapper.readValue(json, TAB_LIST_TYPE);
             return tabs != null ? tabs : new ArrayList<>();
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.warnf("Ignoring malformed stored tabs JSON for a dashboard: %s", e.getMessage());
             return new ArrayList<>();
         }

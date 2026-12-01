@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.WorkflowTemplates;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.events.model.RoutingRule;
@@ -66,7 +66,7 @@ public final class CompositionItems {
      * @return the name or null
      */
     public static String nameOf(JsonNode content) {
-        String name = content.path("name").asText("").trim();
+        String name = content.path("name").asString("").trim();
         return name.isEmpty() ? null : name;
     }
 
@@ -137,7 +137,7 @@ public final class CompositionItems {
         ObjectNode item = mapper.createObjectNode();
         item.put("name", name);
         if (content.hasNonNull("description")) {
-            item.put("description", content.path("description").asText());
+            item.put("description", content.path("description").asString());
         }
         item.set("content", content.deepCopy());
         return item;
@@ -168,8 +168,8 @@ public final class CompositionItems {
     public static Set<String> referencedActionTypes(JsonNode workflow) {
         Set<String> names = new LinkedHashSet<>();
         for (JsonNode node : workflow.path("nodes")) {
-            String actionType = node.path("config").path("actionType").asText("").trim();
-            if ("action".equals(node.path("type").asText()) && !actionType.isEmpty()
+            String actionType = node.path("config").path("actionType").asString("").trim();
+            if ("action".equals(node.path("type").asString()) && !actionType.isEmpty()
                     && !actionType.startsWith(SDK_PREFIX)) {
                 names.add(actionType);
             }
@@ -189,8 +189,8 @@ public final class CompositionItems {
         JsonNode allowed = actionType.path("allowedTools");
         Iterable<String> entries = allowed.isArray()
                 ? () -> StreamSupport.stream(allowed.spliterator(), false)
-                        .map(JsonNode::asText).iterator()
-                : Arrays.asList(allowed.asText("").split("[,\\s]+"));
+                        .map(JsonNode::asString).iterator()
+                : Arrays.asList(allowed.asString("").split("[,\\s]+"));
         for (String entry : entries) {
             String trimmed = entry.trim();
             if (trimmed.startsWith(TOOL_PREFIX) && trimmed.length() > TOOL_PREFIX.length()) {
@@ -210,8 +210,8 @@ public final class CompositionItems {
     public static Set<String> referencedWorkflows(JsonNode subscription) {
         Set<String> names = new LinkedHashSet<>();
         for (JsonNode rule : subscription.path("routing")) {
-            String name = rule.path("workflowDefinitionName").asText("");
-            if (RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asText()) && !name.isBlank()) {
+            String name = rule.path("workflowDefinitionName").asString("");
+            if (RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asString()) && !name.isBlank()) {
                 names.add(name);
             }
         }

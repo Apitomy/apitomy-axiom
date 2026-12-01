@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.ActionTypeField;
 import io.apitomy.axiom.core.services.EnvironmentResolver;
@@ -8,6 +9,7 @@ import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.axiom.core.entities.TaskEntity;
 import io.apitomy.axiom.core.services.WorkspaceService;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,7 +35,7 @@ class ScriptExecutionServiceTest {
 
     private ScriptExecutionService newService() {
         ScriptExecutionService svc = new ScriptExecutionService();
-        svc.objectMapper = new ObjectMapper();
+        svc.objectMapper = new JsonMapper();
         svc.httpPort = 9090;
         svc.workspaceService = new WorkspaceService() {
             @Override
@@ -78,8 +80,8 @@ class ScriptExecutionServiceTest {
         inputs.put("title", title);
         try {
             return newService().substitutePlaceholders(template,
-                    workflowTask(new ObjectMapper().writeValueAsString(inputs)), INPUTS, env);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                    workflowTask(new JsonMapper().writeValueAsString(inputs)), INPUTS, env);
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

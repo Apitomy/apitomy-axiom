@@ -1,10 +1,11 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -156,11 +157,11 @@ public final class HistoryJournal implements Consumer<SseEvent> {
             JsonNode line;
             try {
                 line = mapper.readTree(text);
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 LOG.debugf("Skipping malformed history line in %s", file);
                 continue;
             }
-            String type = line.path("type").asText("");
+            String type = line.path("type").asString("");
             if (type.isEmpty()) {
                 continue;
             }

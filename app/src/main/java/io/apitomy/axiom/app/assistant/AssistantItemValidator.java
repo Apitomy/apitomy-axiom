@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigItemValidationService;
 import io.apitomy.axiom.app.validation.ConfigProblem;
@@ -12,8 +12,8 @@ import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -75,7 +75,7 @@ public class AssistantItemValidator {
         JsonNode item;
         try {
             item = objectMapper.readTree(Files.readString(file));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             errors.add("Invalid JSON: " + e.getMessage());
             return new ValidationResult(errors, warnings);
         }
@@ -120,13 +120,13 @@ public class AssistantItemValidator {
     }
 
     private JsonNode normalizeWorkflowContent(ConfigItemType type, JsonNode item) {
-        if (type != ConfigItemType.WORKFLOW || !item.path("content").isTextual()) {
+        if (type != ConfigItemType.WORKFLOW || !item.path("content").isString()) {
             return item;
         }
         ObjectNode copy = ((ObjectNode) item).deepCopy();
         try {
-            copy.set("content", objectMapper.readTree(item.path("content").asText()));
-        } catch (IOException e) {
+            copy.set("content", objectMapper.readTree(item.path("content").asString()));
+        } catch (JacksonException e) {
             // leave as-is; the service reports the non-object content
         }
         return copy;

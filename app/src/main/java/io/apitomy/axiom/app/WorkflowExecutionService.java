@@ -1,8 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.OutputSchema;
 import io.apitomy.axiom.app.summary.RunSummaryService;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
@@ -50,6 +49,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -915,7 +915,7 @@ public class WorkflowExecutionService {
                     WorkflowHumanTaskMapper.toHumanContext(humanTaskInfo));
             OutputSchema schema = WorkflowHumanTaskMapper.toOutputSchema(humanTaskInfo.outputs());
             task.outputSchema = schema != null ? objectMapper.writeValueAsString(schema) : null;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException(
                     "Failed to serialize human task context", 500);
         }
@@ -1082,7 +1082,7 @@ public class WorkflowExecutionService {
             WorkflowInstance instance) {
         try {
             entity.instanceState = objectMapper.writeValueAsString(instance);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException(
                     "Failed to serialize workflow instance state", 500);
         }
@@ -1110,7 +1110,7 @@ public class WorkflowExecutionService {
     private Workflow deserializeWorkflow(String json) {
         try {
             return objectMapper.readValue(json, Workflow.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException(
                     "Invalid workflow JSON: " + e.getMessage(), 400);
         }
@@ -1119,7 +1119,7 @@ public class WorkflowExecutionService {
     private WorkflowInstance deserializeInstance(String json) {
         try {
             return objectMapper.readValue(json, WorkflowInstance.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException(
                     "Invalid workflow instance state: " + e.getMessage(), 500);
         }
@@ -1149,7 +1149,7 @@ public class WorkflowExecutionService {
             Map<String, Object> map = objectMapper.readValue(
                     candidate, Map.class);
             return map;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Map.of("rawOutput", output);
         }
     }
@@ -1234,7 +1234,7 @@ public class WorkflowExecutionService {
         }
         try {
             return objectMapper.writeValueAsString(values);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException("Run metadata is not serializable: " + e.getMessage(), 400);
         }
     }
@@ -1247,7 +1247,7 @@ public class WorkflowExecutionService {
         try {
             return objectMapper.writeValueAsString(
                     actionInfo.resolvedInputs());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }

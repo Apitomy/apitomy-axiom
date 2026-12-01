@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -97,9 +98,9 @@ class OpenCodeInteractiveSessionDriverTest {
             // "Busy" = no turn_complete received yet (what the old guard rejected); opencode queueing verified manually.
             assertDoesNotThrow(() -> driver.sendUserMessage("second while busy"));
             assertEquals(2, server.promptCallCount());
-            JsonNode second = new ObjectMapper().readTree(server.promptBodies().get(1));
-            assertEquals("second while busy", second.path("parts").get(0).path("text").asText());
-            assertEquals("You are the Axiom Configuration Assistant.", second.path("system").asText());
+            JsonNode second = new JsonMapper().readTree(server.promptBodies().get(1));
+            assertEquals("second while busy", second.path("parts").get(0).path("text").asString());
+            assertEquals("You are the Axiom Configuration Assistant.", second.path("system").asString());
 
             driver.destroy();
         }
@@ -213,7 +214,7 @@ class OpenCodeInteractiveSessionDriverTest {
             assertTrue(eventWritten.await(3, TimeUnit.SECONDS));
             waitUntil(() -> !events.isEmpty(), Duration.ofSeconds(2));
             assertEquals("assistant_text", events.getFirst().type());
-            assertEquals("hello", events.getFirst().data().path("text").asText());
+            assertEquals("hello", events.getFirst().data().path("text").asString());
 
             driver.destroy();
         }
@@ -363,10 +364,10 @@ class OpenCodeInteractiveSessionDriverTest {
             );
             driver.start();
             waitUntil(() -> !approvals.isEmpty(), Duration.ofSeconds(2));
-            assertEquals("AskUserQuestion", approvals.getFirst().data().path("toolName").asText());
+            assertEquals("AskUserQuestion", approvals.getFirst().data().path("toolName").asString());
 
             driver.respondToPermission("que_1", allow,
-                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(toolInput));
+                    new JsonMapper().readTree(toolInput));
 
             driver.destroy();
             return List.copyOf(server.questionRequests());
@@ -618,8 +619,8 @@ class OpenCodeInteractiveSessionDriverTest {
 
             List<String> messages = events.stream()
                     .filter(e -> "session_error".equals(e.type()))
-                    .filter(e -> "McpServerUnavailable".equals(e.data().path("name").asText()))
-                    .map(e -> e.data().path("message").asText())
+                    .filter(e -> "McpServerUnavailable".equals(e.data().path("name").asString()))
+                    .map(e -> e.data().path("message").asString())
                     .toList();
             assertEquals(List.of(
                     "MCP server 'broken' is unavailable (failed): ENOENT",
@@ -647,7 +648,7 @@ class OpenCodeInteractiveSessionDriverTest {
 
             driver.start();
 
-            assertTrue(events.stream().noneMatch(e -> "McpServerUnavailable".equals(e.data().path("name").asText())));
+            assertTrue(events.stream().noneMatch(e -> "McpServerUnavailable".equals(e.data().path("name").asString())));
             assertEquals(AssistantSession.Status.RUNNING, driver.getStatus());
             driver.destroy();
         }
@@ -673,8 +674,8 @@ class OpenCodeInteractiveSessionDriverTest {
 
             List<String> messages = events.stream()
                     .filter(e -> "session_error".equals(e.type()))
-                    .filter(e -> "McpServerUnavailable".equals(e.data().path("name").asText()))
-                    .map(e -> e.data().path("message").asText())
+                    .filter(e -> "McpServerUnavailable".equals(e.data().path("name").asString()))
+                    .map(e -> e.data().path("message").asString())
                     .toList();
             assertEquals(1, messages.size());
             assertTrue(messages.get(0).startsWith("Unable to verify MCP server status: "), messages.get(0));
@@ -691,7 +692,7 @@ class OpenCodeInteractiveSessionDriverTest {
                     client -> OpenCodeCapabilityProbe.Result.pass(),
                     new OpenCodeEventNormalizer(),
                     event -> {
-                        if ("McpServerUnavailable".equals(event.data().path("name").asText())) {
+                        if ("McpServerUnavailable".equals(event.data().path("name").asString())) {
                             throw new IllegalStateException("sink failure");
                         }
                     },
@@ -727,9 +728,9 @@ class OpenCodeInteractiveSessionDriverTest {
             driver.sendUserMessage("hello");
 
             JsonNode body =
-                    new ObjectMapper().readTree(server.lastPromptBody());
-            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asText());
-            assertEquals("hello", body.path("parts").get(0).path("text").asText());
+                    new JsonMapper().readTree(server.lastPromptBody());
+            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asString());
+            assertEquals("hello", body.path("parts").get(0).path("text").asString());
             driver.destroy();
         }
     }
@@ -782,13 +783,13 @@ class OpenCodeInteractiveSessionDriverTest {
 
             List<String> bodies = server.promptBodies();
             assertEquals(2, bodies.size());
-            ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = new JsonMapper();
             JsonNode first = mapper.readTree(bodies.get(0));
             JsonNode second = mapper.readTree(bodies.get(1));
-            assertEquals(systemPrompt, first.path("system").asText());
-            assertEquals("first", first.path("parts").get(0).path("text").asText());
-            assertEquals(systemPrompt, second.path("system").asText());
-            assertEquals("second", second.path("parts").get(0).path("text").asText());
+            assertEquals(systemPrompt, first.path("system").asString());
+            assertEquals("first", first.path("parts").get(0).path("text").asString());
+            assertEquals(systemPrompt, second.path("system").asString());
+            assertEquals("second", second.path("parts").get(0).path("text").asString());
             testDone.countDown();
             driver.destroy();
         }
@@ -812,7 +813,7 @@ class OpenCodeInteractiveSessionDriverTest {
             driver.sendUserMessage("hello");
 
             JsonNode body =
-                    new ObjectMapper().readTree(server.lastPromptBody());
+                    new JsonMapper().readTree(server.lastPromptBody());
             assertFalse(body.has("system"));
             driver.destroy();
         }
@@ -839,7 +840,7 @@ class OpenCodeInteractiveSessionDriverTest {
     private static List<SseEvent> sessionErrors(List<SseEvent> events, String name) {
         return events.stream()
                 .filter(event -> "session_error".equals(event.type()))
-                .filter(event -> name.equals(event.data().path("name").asText()))
+                .filter(event -> name.equals(event.data().path("name").asString()))
                 .toList();
     }
 
@@ -867,7 +868,7 @@ class OpenCodeInteractiveSessionDriverTest {
             assertEquals(AssistantSession.Status.RUNNING, driver.getStatus());
             List<SseEvent> failures = sessionErrors(events, "InterruptFailed");
             assertEquals(1, failures.size());
-            assertTrue(failures.get(0).data().path("message").asText()
+            assertTrue(failures.get(0).data().path("message").asString()
                     .startsWith("Could not stop the current reply: "), failures.get(0).toString());
             assertTrue(driver.isAlive());
             release.countDown();
@@ -1011,8 +1012,8 @@ class OpenCodeInteractiveSessionDriverTest {
                 "github-copilot/gpt-5.4");
 
         assertTrue(run.modelErrors().isEmpty());
-        assertEquals("github-copilot/claude-sonnet-5", run.sessionInit().path("model").asText());
-        assertEquals("opencode", run.sessionInit().path("engine").asText());
+        assertEquals("github-copilot/claude-sonnet-5", run.sessionInit().path("model").asString());
+        assertEquals("opencode", run.sessionInit().path("engine").asString());
         assertPromptModel(run.prompt(), "github-copilot", "claude-sonnet-5");
     }
 
@@ -1021,7 +1022,7 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, null, "github-copilot/gpt-5.4");
 
         assertTrue(run.modelErrors().isEmpty());
-        assertEquals("github-copilot/gpt-5.4", run.sessionInit().path("model").asText());
+        assertEquals("github-copilot/gpt-5.4", run.sessionInit().path("model").asString());
         assertPromptModel(run.prompt(), "github-copilot", "gpt-5.4");
     }
 
@@ -1030,11 +1031,11 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, "github-copilot/nope", "github-copilot/gpt-5.4");
 
         assertEquals(1, run.modelErrors().size());
-        String message = run.modelErrors().get(0).path("message").asText();
+        String message = run.modelErrors().get(0).path("message").asString();
         assertTrue(message.contains("github-copilot/nope"), message);
         assertTrue(message.contains("github-copilot/gpt-5.4"), message);
         assertPromptModel(run.prompt(), "github-copilot", "gpt-5.4");
-        assertEquals("github-copilot/gpt-5.4", run.sessionInit().path("model").asText());
+        assertEquals("github-copilot/gpt-5.4", run.sessionInit().path("model").asString());
         assertEquals(AssistantSession.Status.RUNNING, run.status());
     }
 
@@ -1043,7 +1044,7 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, "sonnet", "github-copilot/gpt-5.4");
 
         assertEquals(1, run.modelErrors().size());
-        String message = run.modelErrors().get(0).path("message").asText();
+        String message = run.modelErrors().get(0).path("message").asString();
         assertTrue(message.contains("sonnet"), message);
         assertTrue(message.contains("github-copilot/gpt-5.4"), message);
         assertPromptModel(run.prompt(), "github-copilot", "gpt-5.4");
@@ -1055,12 +1056,12 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, "x/y", "a/b");
 
         assertEquals(1, run.modelErrors().size());
-        String message = run.modelErrors().get(0).path("message").asText();
+        String message = run.modelErrors().get(0).path("message").asString();
         assertTrue(message.contains("x/y"), message);
         assertTrue(message.contains("a/b"), message);
         assertTrue(message.contains("OpenCode's default model"), message);
         assertFalse(run.prompt().has("model"));
-        assertEquals("", run.sessionInit().path("model").asText("missing"));
+        assertEquals("", run.sessionInit().path("model").asString("missing"));
         assertEquals(AssistantSession.Status.RUNNING, run.status());
     }
 
@@ -1069,8 +1070,8 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, "github-copilot/nope", "a/b");
 
         assertEquals(1, run.modelErrors().size());
-        assertTrue(run.modelErrors().get(0).path("message").asText().contains("OpenCode's default model"));
-        assertEquals("", run.sessionInit().path("model").asText("missing"));
+        assertTrue(run.modelErrors().get(0).path("message").asString().contains("OpenCode's default model"));
+        assertEquals("", run.sessionInit().path("model").asString("missing"));
         assertFalse(run.prompt().has("model"));
     }
 
@@ -1079,7 +1080,7 @@ class OpenCodeInteractiveSessionDriverTest {
         ModelRun run = runWithModels(200, DEFAULT_PROVIDERS, "x/y", "x/y");
 
         assertEquals(1, run.modelErrors().size());
-        String message = run.modelErrors().get(0).path("message").asText();
+        String message = run.modelErrors().get(0).path("message").asString();
         assertEquals(message.indexOf("x/y"), message.lastIndexOf("x/y"), message);
         assertTrue(message.contains("OpenCode's default model"), message);
         assertFalse(run.prompt().has("model"));
@@ -1092,7 +1093,7 @@ class OpenCodeInteractiveSessionDriverTest {
 
         assertTrue(run.modelErrors().isEmpty());
         assertPromptModel(run.prompt(), "github-copilot", "whatever");
-        assertEquals("github-copilot/whatever", run.sessionInit().path("model").asText());
+        assertEquals("github-copilot/whatever", run.sessionInit().path("model").asString());
     }
 
     private record ModelRun(List<SseEvent> events, JsonNode prompt, AssistantSession.Status status) {
@@ -1101,7 +1102,7 @@ class OpenCodeInteractiveSessionDriverTest {
             return events.stream()
                     .filter(event -> "session_error".equals(event.type()))
                     .map(SseEvent::data)
-                    .filter(data -> "ModelUnavailable".equals(data.path("name").asText()))
+                    .filter(data -> "ModelUnavailable".equals(data.path("name").asString()))
                     .toList();
         }
 
@@ -1131,15 +1132,15 @@ class OpenCodeInteractiveSessionDriverTest {
             driver.start();
             AssistantSession.Status status = driver.getStatus();
             driver.sendUserMessage("hello");
-            JsonNode prompt = new ObjectMapper().readTree(server.lastPromptBody());
+            JsonNode prompt = new JsonMapper().readTree(server.lastPromptBody());
             driver.destroy();
             return new ModelRun(List.copyOf(events), prompt, status);
         }
     }
 
     private static void assertPromptModel(JsonNode prompt, String providerId, String modelId) {
-        assertEquals(providerId, prompt.path("model").path("providerID").asText());
-        assertEquals(modelId, prompt.path("model").path("modelID").asText());
+        assertEquals(providerId, prompt.path("model").path("providerID").asString());
+        assertEquals(modelId, prompt.path("model").path("modelID").asString());
     }
 
     @Test
@@ -1154,9 +1155,9 @@ class OpenCodeInteractiveSessionDriverTest {
         return exchange -> {
             List<JsonNode> events = OpenCodeEventFixtures.load(fixture);
             String capturedSessionId = OpenCodeEventFixtures.first(events,
-                            event -> "session.created".equals(event.path("type").asText())
+                            event -> "session.created".equals(event.path("type").asString())
                                     && event.path("properties").path("info").path("parentID").isMissingNode())
-                    .path("properties").path("info").path("id").asText();
+                    .path("properties").path("info").path("id").asString();
             exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
             exchange.sendResponseHeaders(200, 0);
             try (OutputStream outputStream = exchange.getResponseBody()) {
@@ -1199,10 +1200,10 @@ class OpenCodeInteractiveSessionDriverTest {
 
         List<String> summary = events.stream()
                 .map(event -> switch (event.type()) {
-                    case "tool_use" -> "tool_use:" + event.data().path("name").asText() + ":"
-                            + event.data().path("id").asText();
-                    case "tool_result" -> "tool_result:" + event.data().path("toolUseId").asText();
-                    case "assistant_text" -> "assistant_text:" + event.data().path("text").asText();
+                    case "tool_use" -> "tool_use:" + event.data().path("name").asString() + ":"
+                            + event.data().path("id").asString();
+                    case "tool_result" -> "tool_result:" + event.data().path("toolUseId").asString();
+                    case "assistant_text" -> "assistant_text:" + event.data().path("text").asString();
                     default -> event.type();
                 })
                 .toList();
@@ -1245,12 +1246,12 @@ class OpenCodeInteractiveSessionDriverTest {
 
         List<String> lines = Files.readAllLines(rawEventsFile, StandardCharsets.UTF_8);
         assertEquals(fixtureEvents.size(), lines.size());
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = new JsonMapper();
         for (String line : lines) {
             JsonNode entry = mapper.readTree(line);
-            assertNotNull(Instant.parse(entry.path("ts").asText()));
+            assertNotNull(Instant.parse(entry.path("ts").asString()));
             assertTrue(entry.path("raw").isObject(), line);
-            assertFalse(entry.path("raw").path("type").asText().isEmpty(), line);
+            assertFalse(entry.path("raw").path("type").asString().isEmpty(), line);
         }
         long sizeAfterDestroy = Files.size(rawEventsFile);
         Thread.sleep(100);
@@ -1263,9 +1264,9 @@ class OpenCodeInteractiveSessionDriverTest {
 
         List<SseEvent> results = events.stream().filter(event -> "tool_result".equals(event.type())).toList();
         assertEquals(1, results.size());
-        assertEquals("", results.get(0).data().path("stdout").asText());
+        assertEquals("", results.get(0).data().path("stdout").asString());
         assertEquals("File not found: /tmp/opencode/cap/does-not-exist.txt",
-                results.get(0).data().path("stderr").asText());
+                results.get(0).data().path("stderr").asString());
         assertTrue(events.stream().noneMatch(event -> "unhandled_event".equals(event.type())));
         assertEquals("turn_complete", events.get(events.size() - 1).type());
     }
@@ -1285,39 +1286,39 @@ class OpenCodeInteractiveSessionDriverTest {
         assertTrue(subagentEvents.size() >= 3, "subagent events: " + subagentEvents);
         SseEvent started = subagentEvents.get(0);
         assertEquals("subagent_started", started.type());
-        assertEquals(SUBAGENT_TASK_CALL, started.data().path("toolUseId").asText());
-        assertEquals(SUBAGENT_CHILD_SESSION, started.data().path("taskId").asText());
-        assertEquals("Find txt files", started.data().path("description").asText());
-        assertEquals("explore", started.data().path("subagentType").asText());
+        assertEquals(SUBAGENT_TASK_CALL, started.data().path("toolUseId").asString());
+        assertEquals(SUBAGENT_CHILD_SESSION, started.data().path("taskId").asString());
+        assertEquals("Find txt files", started.data().path("description").asString());
+        assertEquals("explore", started.data().path("subagentType").asString());
 
         List<SseEvent> progress = subagentEvents.subList(1, subagentEvents.size() - 1);
         assertFalse(progress.isEmpty());
         for (SseEvent event : progress) {
             assertEquals("subagent_progress", event.type());
-            assertEquals(SUBAGENT_TASK_CALL, event.data().path("toolUseId").asText());
-            assertEquals(SUBAGENT_CHILD_SESSION, event.data().path("taskId").asText());
-            assertEquals("bash", event.data().path("lastToolName").asText());
+            assertEquals(SUBAGENT_TASK_CALL, event.data().path("toolUseId").asString());
+            assertEquals(SUBAGENT_CHILD_SESSION, event.data().path("taskId").asString());
+            assertEquals("bash", event.data().path("lastToolName").asString());
         }
         assertEquals(1, progress.get(progress.size() - 1).data().path("toolCount").asInt());
 
         SseEvent completed = subagentEvents.get(subagentEvents.size() - 1);
         assertEquals("subagent_completed", completed.type());
-        assertEquals(SUBAGENT_TASK_CALL, completed.data().path("toolUseId").asText());
-        assertEquals("completed", completed.data().path("status").asText());
-        assertEquals("/tmp/opencode/cap/hello.txt", completed.data().path("summary").asText());
+        assertEquals(SUBAGENT_TASK_CALL, completed.data().path("toolUseId").asString());
+        assertEquals("completed", completed.data().path("status").asString());
+        assertEquals("/tmp/opencode/cap/hello.txt", completed.data().path("summary").asString());
 
         assertTrue(events.stream().anyMatch(event -> "tool_use".equals(event.type())
-                && SUBAGENT_TASK_CALL.equals(event.data().path("id").asText())
-                && "task".equals(event.data().path("name").asText())));
+                && SUBAGENT_TASK_CALL.equals(event.data().path("id").asString())
+                && "task".equals(event.data().path("name").asString())));
         assertTrue(events.stream().anyMatch(event -> "tool_result".equals(event.type())
-                && SUBAGENT_TASK_CALL.equals(event.data().path("toolUseId").asText())));
+                && SUBAGENT_TASK_CALL.equals(event.data().path("toolUseId").asString())));
         assertTrue(events.stream().noneMatch(event -> "tool_use".equals(event.type())
-                && "bash".equals(event.data().path("name").asText())), "child tool leaked: " + events);
+                && "bash".equals(event.data().path("name").asString())), "child tool leaked: " + events);
         assertEquals(1, events.stream().filter(event -> "turn_complete".equals(event.type())).count());
         assertTrue(events.stream().noneMatch(event -> "unhandled_event".equals(event.type())));
         List<String> texts = events.stream()
                 .filter(event -> "assistant_text".equals(event.type()))
-                .map(event -> event.data().path("text").asText())
+                .map(event -> event.data().path("text").asString())
                 .toList();
         assertEquals(List.of("DONE"), texts);
         assertTrue(events.stream().noneMatch(event -> "todos".equals(event.type())));
@@ -1332,9 +1333,9 @@ class OpenCodeInteractiveSessionDriverTest {
         assertEquals(1, permissionEvents.size(), "permissions: " + permissionEvents);
         SseEvent request = permissionEvents.get(0);
         assertEquals("permission_request", request.type());
-        assertEquals("toolu_01HNoyD6rMHtENZTjeJK1bJR", request.data().path("subagentToolUseId").asText());
-        assertEquals("bash", request.data().path("toolName").asText());
-        assertEquals("per_0f7a30e2f001dHA7irvf3pZGyZ", request.data().path("requestId").asText());
+        assertEquals("toolu_01HNoyD6rMHtENZTjeJK1bJR", request.data().path("subagentToolUseId").asString());
+        assertEquals("bash", request.data().path("toolName").asString());
+        assertEquals("per_0f7a30e2f001dHA7irvf3pZGyZ", request.data().path("requestId").asString());
         assertTrue(events.stream().noneMatch(event -> "permission_request".equals(event.type())));
         assertEquals(1, events.stream().filter(event -> "turn_complete".equals(event.type())).count());
     }
@@ -1392,12 +1393,12 @@ class OpenCodeInteractiveSessionDriverTest {
             JsonNode init = onlySessionInit(run.events());
 
             List<String> commands = new java.util.ArrayList<>();
-            init.path("slashCommands").forEach(node -> commands.add(node.asText()));
+            init.path("slashCommands").forEach(node -> commands.add(node.asString()));
             List<String> toolIds = new java.util.ArrayList<>();
-            init.path("tools").forEach(node -> toolIds.add(node.asText()));
+            init.path("tools").forEach(node -> toolIds.add(node.asString()));
             assertEquals(List.of("init", "review"), commands);
             assertEquals(List.of("question", "bash", "read"), toolIds);
-            assertEquals("opencode", init.path("engine").asText());
+            assertEquals("opencode", init.path("engine").asString());
         }
     }
 
@@ -1419,10 +1420,10 @@ class OpenCodeInteractiveSessionDriverTest {
 
             waitUntil(() -> !run.server().commandBodies().isEmpty(), Duration.ofSeconds(3));
             assertEquals(1, run.server().commandBodies().size());
-            JsonNode body = new ObjectMapper().readTree(run.server().commandBodies().get(0));
-            assertEquals("review", body.path("command").asText());
-            assertEquals("main", body.path("arguments").asText());
-            assertEquals("github-copilot/claude-sonnet-5", body.path("model").asText());
+            JsonNode body = new JsonMapper().readTree(run.server().commandBodies().get(0));
+            assertEquals("review", body.path("command").asString());
+            assertEquals("main", body.path("arguments").asString());
+            assertEquals("github-copilot/claude-sonnet-5", body.path("model").asString());
             assertEquals(0, run.server().promptCallCount());
         }
     }
@@ -1433,9 +1434,9 @@ class OpenCodeInteractiveSessionDriverTest {
             run.driver().sendUserMessage("/unknown x");
 
             assertEquals(1, run.server().promptCallCount());
-            JsonNode body = new ObjectMapper().readTree(run.server().lastPromptBody());
-            assertEquals("/unknown x", body.path("parts").get(0).path("text").asText());
-            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asText());
+            JsonNode body = new JsonMapper().readTree(run.server().lastPromptBody());
+            assertEquals("/unknown x", body.path("parts").get(0).path("text").asString());
+            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asString());
             assertTrue(run.server().commandBodies().isEmpty());
         }
     }
@@ -1454,9 +1455,9 @@ class OpenCodeInteractiveSessionDriverTest {
             run.driver().sendUserMessage("hi");
 
             assertEquals(List.of("/session/session-2/prompt_async"), run.server().promptPaths());
-            JsonNode body = new ObjectMapper().readTree(run.server().lastPromptBody());
-            assertEquals("hi", body.path("parts").get(0).path("text").asText());
-            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asText());
+            JsonNode body = new JsonMapper().readTree(run.server().lastPromptBody());
+            assertEquals("hi", body.path("parts").get(0).path("text").asString());
+            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asString());
         }
     }
 
@@ -1498,7 +1499,7 @@ class OpenCodeInteractiveSessionDriverTest {
 
             List<SseEvent> failures = sessionErrors(run.events(), "CommandFailed");
             assertEquals(1, failures.size());
-            assertFalse(failures.get(0).data().path("message").asText().isBlank());
+            assertFalse(failures.get(0).data().path("message").asString().isBlank());
             assertEquals(AssistantSession.Status.RUNNING, run.driver().getStatus());
         }
     }

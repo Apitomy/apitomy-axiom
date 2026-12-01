@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.agents.spi.Agent;
 import io.apitomy.axiom.agents.spi.AgentRegistry;
 import io.apitomy.axiom.api.beans.NewActionType;
@@ -107,7 +107,7 @@ public class ConfigItemValidationService {
         // A tool runs with its own declared environment only, never with the calling agent's.
         if (context.secretNames() != null) {
             java.util.Set<String> declared = new java.util.HashSet<>();
-            item.path("environment").fieldNames().forEachRemaining(declared::add);
+            item.path("environment").propertyNames().iterator().forEachRemaining(declared::add);
             if (tool.getScriptTemplate() != null) {
                 for (String secret : ActionTypeValidator.usedSecrets(tool.getScriptTemplate(),
                         context.secretNames(), false)) {
@@ -134,8 +134,8 @@ public class ConfigItemValidationService {
      */
     private static void checkSecretReferences(JsonNode item, ValidationContext context,
                                               List<ConfigProblem> problems) {
-        item.path("environment").fields().forEachRemaining(entry -> {
-            java.util.regex.Matcher m = SECRET_REFERENCE.matcher(entry.getValue().asText(""));
+        item.path("environment").properties().iterator().forEachRemaining(entry -> {
+            java.util.regex.Matcher m = SECRET_REFERENCE.matcher(entry.getValue().asString(""));
             while (m.find()) {
                 String name = m.group(1);
                 String path = "environment." + entry.getKey();
@@ -209,11 +209,11 @@ public class ConfigItemValidationService {
             for (int i = 0; i < tools.size(); i++) {
                 JsonNode entry = tools.get(i);
                 String path = "tools[" + i + "]";
-                if (!entry.isTextual()) {
+                if (!entry.isString()) {
                     problems.add(ConfigProblem.error(path, "INVALID_FIELD", "Tool entries must be strings."));
                     continue;
                 }
-                String value = entry.asText();
+                String value = entry.asString();
                 if (value.startsWith(AXIOM_TOOL_PREFIX)) {
                     String toolName = value.substring(AXIOM_TOOL_PREFIX.length());
                     if (context.toolNames() != null && !context.toolNames().contains(toolName)) {
@@ -229,7 +229,7 @@ public class ConfigItemValidationService {
                 }
             }
         }
-        if (item.path("description").asText("").isBlank()) {
+        if (item.path("description").asString("").isBlank()) {
             problems.add(ConfigProblem.warning("description", "MISSING_DESCRIPTION",
                     "'description' is recommended for toolsets."));
         }
@@ -239,7 +239,7 @@ public class ConfigItemValidationService {
         requireText(item, "name", problems);
         requireText(item, "description", problems);
         requireText(item, "systemPrompt", problems);
-        if (item.path("templateId").asText("").isBlank()) {
+        if (item.path("templateId").asString("").isBlank()) {
             problems.add(ConfigProblem.warning("templateId", "MISSING_TEMPLATE_ID",
                     "'templateId' is missing — a UUID will be auto-generated on apply."));
         }
@@ -251,7 +251,7 @@ public class ConfigItemValidationService {
         JsonNode mcpServers = item.path("mcpServers");
         if (context.mcpServerNames() != null && mcpServers.isArray()) {
             for (int i = 0; i < mcpServers.size(); i++) {
-                String server = mcpServers.get(i).asText("");
+                String server = mcpServers.get(i).asString("");
                 if (!server.startsWith("@") && !context.mcpServerNames().contains(server)) {
                     problems.add(ConfigProblem.error("mcpServers[" + i + "]", "UNKNOWN_MCP_SERVER",
                             "Selects MCP server '" + server + "' but no MCP server with that name exists."));
@@ -264,7 +264,7 @@ public class ConfigItemValidationService {
     }
 
     private void validateEventSource(JsonNode item, ValidationContext context, List<ConfigProblem> problems) {
-        String id = item.path("id").asText("");
+        String id = item.path("id").asString("");
         if (id.isBlank()) {
             problems.add(ConfigProblem.error("id", "MISSING_FIELD", "'id' is required and must not be blank."));
         } else if (!EVENT_SOURCE_ID.matcher(id).matches()) {
@@ -274,7 +274,7 @@ public class ConfigItemValidationService {
         requireText(item, "name", problems);
         requireText(item, "baseUrl", problems);
 
-        String sourceType = item.path("sourceType").asText("");
+        String sourceType = item.path("sourceType").asString("");
         if (!"github".equals(sourceType) && !"jira".equals(sourceType)) {
             problems.add(ConfigProblem.error("sourceType", "INVALID_SOURCE_TYPE",
                     "'sourceType' must be 'github' or 'jira', got: '" + sourceType + "'."));
@@ -294,7 +294,7 @@ public class ConfigItemValidationService {
             validateJiraEmail(configuration.path("email"), context, problems);
         }
 
-        String baseUrl = item.path("baseUrl").asText("");
+        String baseUrl = item.path("baseUrl").asString("");
         if (!baseUrl.isBlank() && !HTTP_BASE_URL.matcher(baseUrl.trim()).matches()) {
             problems.add(ConfigProblem.error("baseUrl", "INVALID_BASE_URL",
                     "'baseUrl' must start with http:// or https://, got: '" + baseUrl + "'."));
@@ -307,7 +307,7 @@ public class ConfigItemValidationService {
             }
         }
 
-        String secretName = item.path("secretName").asText("");
+        String secretName = item.path("secretName").asString("");
         if (!secretName.isBlank() && context.secretNames() != null && !context.secretNames().contains(secretName)) {
             problems.add(ConfigProblem.warning("secretName", "UNKNOWN_SECRET", "Secret '" + secretName
                     + "' does not exist. Create it before enabling this event source."));
@@ -325,17 +325,17 @@ public class ConfigItemValidationService {
      */
     private static void validateJiraEmail(JsonNode email, ValidationContext context, List<ConfigProblem> problems) {
         String path = "configuration.email";
-        if (email.isMissingNode() || email.isNull() || (email.isTextual() && email.asText().isBlank())) {
+        if (email.isMissingNode() || email.isNull() || (email.isString() && email.asString().isBlank())) {
             problems.add(ConfigProblem.warning(path, "MISSING_JIRA_EMAIL", "No Jira email is configured. "
                     + "Set it (plain text or a secret) unless the authentication secret holds 'email:api_token'."));
             return;
         }
-        if (!email.isTextual()) {
+        if (!email.isString()) {
             problems.add(ConfigProblem.error(path, "INVALID_EMAIL",
                     "'configuration.email' must be a string: an email address or ${secret:NAME}."));
             return;
         }
-        String value = email.asText().trim();
+        String value = email.asString().trim();
         java.util.regex.Matcher ref = SECRET_REFERENCE.matcher(value);
         if (ref.matches()) {
             String name = ref.group(1);
@@ -418,7 +418,7 @@ public class ConfigItemValidationService {
     private void validateSubscription(JsonNode item, ValidationContext context, List<ConfigProblem> problems) {
         requireText(item, "name", problems);
 
-        String filter = item.path("filterExpression").asText("");
+        String filter = item.path("filterExpression").asString("");
         if (!filter.isBlank()) {
             if (!filterEvaluator.isValid(filter)) {
                 problems.add(ConfigProblem.error("filterExpression", "INVALID_FILTER",
@@ -450,7 +450,7 @@ public class ConfigItemValidationService {
                     "Routing rule missing required 'type' field"));
             return;
         }
-        String type = typeNode.asText();
+        String type = typeNode.asString();
         if (RoutingRule.TYPE_WORKFLOW_DISPATCH.equals(type)) {
             return;
         }
@@ -462,7 +462,7 @@ public class ConfigItemValidationService {
         JsonNode idNode = rule.path("workflowDefinitionId");
         JsonNode nameNode = rule.path("workflowDefinitionName");
         boolean hasId = !idNode.isMissingNode() && !idNode.isNull();
-        boolean hasName = nameNode.isTextual() && !nameNode.asText().isBlank();
+        boolean hasName = nameNode.isString() && !nameNode.asString().isBlank();
         if (!hasId && !hasName) {
             problems.add(ConfigProblem.error(path + ".workflowDefinitionId", "MISSING_FIELD",
                     "create-workflow routing rule requires workflowDefinitionId or workflowDefinitionName"));
@@ -473,12 +473,12 @@ public class ConfigItemValidationService {
             if (context.workflowDefinitionIds() != null
                     && !context.workflowDefinitionIds().contains(idNode.asLong())) {
                 problems.add(ConfigProblem.error(path + ".workflowDefinitionId", "UNKNOWN_WORKFLOW_DEFINITION",
-                        "Workflow definition with id " + idNode.asText() + " does not exist."));
+                        "Workflow definition with id " + idNode.asString() + " does not exist."));
             }
         } else if (context.workflowDefinitionNames() != null
-                && !context.workflowDefinitionNames().contains(nameNode.asText())) {
+                && !context.workflowDefinitionNames().contains(nameNode.asString())) {
             problems.add(ConfigProblem.error(path + ".workflowDefinitionName", "UNKNOWN_WORKFLOW_DEFINITION",
-                    "Workflow definition '" + nameNode.asText() + "' does not exist or is pending."));
+                    "Workflow definition '" + nameNode.asString() + "' does not exist or is pending."));
         }
     }
 
@@ -523,7 +523,7 @@ public class ConfigItemValidationService {
 
     private static int indexOfId(JsonNode array, String id) {
         for (int i = 0; i < array.size(); i++) {
-            if (id.equals(array.get(i).path("id").asText(null))) {
+            if (id.equals(array.get(i).path("id").asString(null))) {
                 return i;
             }
         }
@@ -545,7 +545,7 @@ public class ConfigItemValidationService {
         }
         for (int i = 0; i < extraFields.size(); i++) {
             JsonNode entry = extraFields.get(i);
-            if (!entry.isTextual() || entry.asText().isBlank()) {
+            if (!entry.isString() || entry.asString().isBlank()) {
                 problems.add(ConfigProblem.error("configuration.extraFields[" + i + "]", "INVALID_CONFIGURATION",
                         "Entry must be a non-blank Jira field name, got: " + entry + "."));
             }
@@ -562,7 +562,7 @@ public class ConfigItemValidationService {
         }
         for (int i = 0; i < list.size(); i++) {
             JsonNode entry = list.get(i);
-            String value = entry.isTextual() ? entry.asText() : "";
+            String value = entry.isString() ? entry.asString() : "";
             boolean valid = !value.isBlank() && (pattern == null || pattern.matcher(value).matches());
             if (!valid) {
                 problems.add(ConfigProblem.error(path + "[" + i + "]", "INVALID_CONFIGURATION",
@@ -573,7 +573,7 @@ public class ConfigItemValidationService {
 
     private static void requireText(JsonNode item, String field, List<ConfigProblem> problems) {
         JsonNode value = item.path(field);
-        if (!value.isTextual() || value.asText().isBlank()) {
+        if (!value.isString() || value.asString().isBlank()) {
             problems.add(ConfigProblem.error(field, "MISSING_FIELD",
                     "'" + field + "' is required and must be a non-blank string."));
         }

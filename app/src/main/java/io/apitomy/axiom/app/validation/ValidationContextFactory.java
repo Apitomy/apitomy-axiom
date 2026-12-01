@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.EventSourceEntity;
 import io.apitomy.axiom.core.entities.McpServerEntity;
@@ -17,8 +17,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -137,7 +137,7 @@ public class ValidationContextFactory {
     private static Set<String> itemNames(Map<ConfigItemType, List<JsonNode>> items, ConfigItemType type) {
         Set<String> names = new HashSet<>();
         for (JsonNode item : items.getOrDefault(type, List.of())) {
-            String name = item.path("name").asText("");
+            String name = item.path("name").asString("");
             if (!name.isBlank()) {
                 names.add(name);
             }
@@ -213,13 +213,13 @@ public class ValidationContextFactory {
             return result;
         }
         for (JsonNode item : actionTypes) {
-            String name = item.path("name").asText("");
+            String name = item.path("name").asString("");
             if (name.isBlank()) {
                 continue;
             }
             Set<String> outputs = new HashSet<>();
             item.path("outputs").forEach(o -> {
-                String n = o.path("name").asText("");
+                String n = o.path("name").asString("");
                 if (!n.isBlank()) {
                     outputs.add(n);
                 }
@@ -249,13 +249,13 @@ public class ValidationContextFactory {
             return result;
         }
         for (JsonNode item : actionTypes) {
-            String name = item.path("name").asText("");
+            String name = item.path("name").asString("");
             if (name.isBlank()) {
                 continue;
             }
             Map<String, Boolean> inputs = new LinkedHashMap<>();
             for (JsonNode input : item.path("inputs")) {
-                String inputName = input.path("name").asText("");
+                String inputName = input.path("name").asString("");
                 if (!inputName.isBlank()) {
                     inputs.put(inputName, input.path("required").asBoolean(false));
                 }
@@ -289,12 +289,12 @@ public class ValidationContextFactory {
                 JsonNode content = null;
                 try {
                     content = objectMapper.readTree(f.toFile());
-                } catch (IOException e) {
+                } catch (JacksonException e) {
                     LOG.debugf("Skipping unreadable %s: %s", f, e.getMessage());
                 }
                 files.add(new DirectoryFile(basename, content));
             });
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             LOG.warnf("Failed to list %s: %s", dir, e.getMessage());
         }
         return files;
@@ -310,7 +310,7 @@ public class ValidationContextFactory {
     private static Set<String> names(List<DirectoryFile> files, String nameField) {
         Set<String> names = new HashSet<>();
         for (DirectoryFile file : files) {
-            String name = file.content() != null ? file.content().path(nameField).asText("") : "";
+            String name = file.content() != null ? file.content().path(nameField).asString("") : "";
             names.add(name.isBlank() ? file.basename() : name);
         }
         return names;
@@ -332,7 +332,7 @@ public class ValidationContextFactory {
             return names;
         }
         for (JsonNode item : pack.path(arrayField)) {
-            String name = item.path(nameField).asText("");
+            String name = item.path(nameField).asString("");
             if (!name.isBlank()) {
                 names.add(name);
             }

@@ -1,9 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigItemValidationService;
 import io.apitomy.axiom.app.validation.ConfigProblem;
@@ -15,6 +14,7 @@ import io.apitomy.axiom.core.entities.WorkflowDefinitionEntity;
 import io.apitomy.axiom.core.events.model.RoutingRule;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -116,11 +116,11 @@ public class CompositionValidator {
         JsonNode routing = subscription.path("routing");
         for (int i = 0; i < routing.size(); i++) {
             JsonNode rule = routing.get(i);
-            if (!RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asText())) {
+            if (!RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asString())) {
                 continue;
             }
             boolean own = !rule.has("workflowDefinitionId") && workflowName != null
-                    && workflowName.equals(rule.path("workflowDefinitionName").asText());
+                    && workflowName.equals(rule.path("workflowDefinitionName").asString());
             if (!own) {
                 problems.add(ConfigProblem.error("routing[" + i + "]", "FOREIGN_WORKFLOW_ROUTE",
                         "A create-workflow rule must start this composition's workflow: set "
@@ -151,12 +151,12 @@ public class CompositionValidator {
         }
         try {
             for (JsonNode rule : mapper.readTree(subscription.routing)) {
-                if (RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asText())
+                if (RoutingRule.TYPE_CREATE_WORKFLOW.equals(rule.path("type").asString())
                         && rule.path("workflowDefinitionId").asLong(-1) == definitionId) {
                     return true;
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return false;
         }
         return false;

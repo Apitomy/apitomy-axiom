@@ -1,8 +1,7 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.StreamResource;
 import io.apitomy.axiom.app.EventOperationsService;
 import io.apitomy.axiom.app.EventStreamOrchestrator;
@@ -43,6 +42,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.math.BigInteger;
 import java.time.Instant;
@@ -91,7 +91,7 @@ public class StreamEventsResourceImpl implements StreamResource {
     private String jsonString(String value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -241,7 +241,7 @@ public class StreamEventsResourceImpl implements StreamResource {
         String payloadJson;
         try {
             payloadJson = data.getPayload() != null ? objectMapper.writeValueAsString(data.getPayload()) : "{}";
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             // The payload was already deserialized from JSON, so failing to re-serialize it is a server error.
             throw new IllegalStateException("Failed to serialize event payload", e);
         }

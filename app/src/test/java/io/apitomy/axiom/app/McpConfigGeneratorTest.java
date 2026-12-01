@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.config.AxiomHome;
 import io.apitomy.axiom.core.entities.McpServerEntity;
 import io.apitomy.axiom.core.entities.ToolDefinitionEntity;
@@ -144,7 +144,7 @@ class McpConfigGeneratorTest {
         assertNotNull(axiomToolsEnv, "axiom-tools env should be present");
         assertFalse(axiomToolsEnv.has("GH_TOKEN"), "agent variables must not reach the tools server");
         assertFalse(axiomToolsEnv.has("ANTHROPIC_API_KEY"), "the model key must not reach the tools server");
-        assertEquals("trace-1", axiomToolsEnv.get("AXIOM_TRACE_ID").asText());
+        assertEquals("trace-1", axiomToolsEnv.get("AXIOM_TRACE_ID").asString());
         assertTrue(axiomToolsEnv.has("AXIOM_API_URL"));
     }
 
@@ -163,7 +163,7 @@ class McpConfigGeneratorTest {
 
         boolean hasTestTool = false;
         for (JsonNode tool : tools) {
-            String name = tool.get("name").asText();
+            String name = tool.get("name").asString();
             if ("test_tool".equals(name)) hasTestTool = true;
         }
         assertTrue(hasTestTool, "Should contain test_tool");
@@ -179,7 +179,7 @@ class McpConfigGeneratorTest {
 
         JsonNode testTool = null;
         for (JsonNode tool : tools) {
-            if ("test_tool".equals(tool.get("name").asText())) {
+            if ("test_tool".equals(tool.get("name").asString())) {
                 testTool = tool;
                 break;
             }
@@ -283,7 +283,7 @@ class McpConfigGeneratorTest {
             assertEquals(List.of("npx", "-y", "@test/mcp-server"), McpTestSupport.realCommand(extServer));
 
             JsonNode env = extServer.get("env");
-            assertEquals("test-key", env.get("API_KEY").asText());
+            assertEquals("test-key", env.get("API_KEY").asString());
         } finally {
             mcpTool.delete();
         }
@@ -307,8 +307,8 @@ class McpConfigGeneratorTest {
                     "Config should include the HTTP MCP server");
 
             JsonNode extServer = servers.get("test-external-http");
-            assertEquals("http", extServer.get("type").asText());
-            assertEquals("http://localhost:8080/mcp", extServer.get("url").asText());
+            assertEquals("http", extServer.get("type").asString());
+            assertEquals("http://localhost:8080/mcp", extServer.get("url").asString());
         } finally {
             mcpTool.delete();
         }
@@ -422,7 +422,7 @@ class McpConfigGeneratorTest {
             JsonNode env = objectMapper.readTree(Files.readString(configFile))
                     .get("mcpServers").get("test-own-env").get("env");
             assertEquals(1, env.size());
-            assertEquals("1", env.get("OWN").asText());
+            assertEquals("1", env.get("OWN").asString());
         } finally {
             mcp.delete();
         }

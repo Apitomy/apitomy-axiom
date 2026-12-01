@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.assistant.runtime;
-
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.AssistantEventParser;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -50,13 +50,13 @@ class ClaudeInteractiveSessionDriverTest {
 
         assertEquals(List.of("assistant_text", "tool_use", "turn_complete"),
                 emittedEvents.stream().map(SseEvent::type).toList());
-        assertEquals("hello", emittedEvents.get(0).data().path("text").asText());
-        assertEquals("Write", emittedEvents.get(1).data().path("name").asText());
+        assertEquals("hello", emittedEvents.get(0).data().path("text").asString());
+        assertEquals("Write", emittedEvents.get(1).data().path("name").asString());
         assertEquals(0.01, emittedEvents.get(2).data().path("costUsd").asDouble(), 0.0001);
 
         assertEquals(List.of("permission_request"), permissionEvents.stream().map(SseEvent::type).toList());
-        assertEquals("perm-1", permissionEvents.get(0).data().path("requestId").asText());
-        assertEquals("Write", permissionEvents.get(0).data().path("toolName").asText());
+        assertEquals("perm-1", permissionEvents.get(0).data().path("requestId").asString());
+        assertEquals("Write", permissionEvents.get(0).data().path("toolName").asString());
     }
 
     @Test
@@ -70,10 +70,10 @@ class ClaudeInteractiveSessionDriverTest {
             driver.interrupt();
 
             String content = waitForContent(captured, Duration.ofSeconds(5));
-            JsonNode request = new ObjectMapper().readTree(content.lines().findFirst().orElseThrow());
-            assertEquals("control_request", request.path("type").asText());
-            assertEquals("interrupt", request.path("request").path("subtype").asText());
-            assertFalse(request.path("request_id").asText().isBlank(), content);
+            JsonNode request = new JsonMapper().readTree(content.lines().findFirst().orElseThrow());
+            assertEquals("control_request", request.path("type").asString());
+            assertEquals("interrupt", request.path("request").path("subtype").asString());
+            assertFalse(request.path("request_id").asString().isBlank(), content);
             assertTrue(driver.isAlive(), "interrupt must not kill the Claude process");
         } finally {
             driver.destroy();
@@ -90,12 +90,12 @@ class ClaudeInteractiveSessionDriverTest {
         try {
             Instant deadline = Instant.now().plus(Duration.ofSeconds(4));
             while (Instant.now().isBefore(deadline) && events.stream().noneMatch(
-                    e -> "InterruptFailed".equals(e.data().path("name").asText()))) {
+                    e -> "InterruptFailed".equals(e.data().path("name").asString()))) {
                 driver.interrupt();
                 Thread.sleep(100);
             }
             assertTrue(events.stream().anyMatch(e -> "session_error".equals(e.type())
-                    && "InterruptFailed".equals(e.data().path("name").asText())), events.toString());
+                    && "InterruptFailed".equals(e.data().path("name").asString())), events.toString());
         } finally {
             driver.destroy();
         }

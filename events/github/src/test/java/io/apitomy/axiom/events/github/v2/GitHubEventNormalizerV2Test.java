@@ -1,8 +1,9 @@
 package io.apitomy.axiom.events.github.v2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.core.events.model.payloads.BranchCreatedPayload;
@@ -33,7 +34,7 @@ class GitHubEventNormalizerV2Test {
 
     private static final String EVENT_SOURCE_ID = "test-event-source";
     private static final String BASE_URL = "https://github.com";
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = new JsonMapper();
 
     private GitHubEventNormalizerV2 normalizer;
 
@@ -561,9 +562,9 @@ class GitHubEventNormalizerV2Test {
 
         assertNotNull(result);
         assertNotNull(result.sourceData());
-        assertEquals("99999", result.sourceData().get("githubEventId").asText());
-        assertEquals("IssuesEvent", result.sourceData().get("githubEventType").asText());
-        assertEquals("opened", result.sourceData().get("githubAction").asText());
+        assertEquals("99999", result.sourceData().get("githubEventId").asString());
+        assertEquals("IssuesEvent", result.sourceData().get("githubEventType").asString());
+        assertEquals("opened", result.sourceData().get("githubAction").asString());
         assertNotNull(result.sourceData().get("rawPayload"));
     }
 

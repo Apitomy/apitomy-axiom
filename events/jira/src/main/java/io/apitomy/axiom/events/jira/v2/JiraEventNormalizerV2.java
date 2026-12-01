@@ -1,9 +1,9 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.Actor;
 import io.apitomy.axiom.core.events.model.Change;
 import io.apitomy.axiom.core.events.model.EventType;
@@ -386,8 +386,8 @@ public class JiraEventNormalizerV2 {
         if (descriptionNode == null || descriptionNode.isMissingNode() || descriptionNode.isNull()) {
             return null;
         }
-        if (descriptionNode.isTextual()) {
-            return descriptionNode.asText();
+        if (descriptionNode.isString()) {
+            return descriptionNode.asString();
         }
         if (descriptionNode.isObject()) {
             StringBuilder sb = new StringBuilder();
@@ -399,12 +399,12 @@ public class JiraEventNormalizerV2 {
     }
 
     private static void extractAdfText(JsonNode node, StringBuilder sb) {
-        if (node.isTextual()) {
-            sb.append(node.asText());
+        if (node.isString()) {
+            sb.append(node.asString());
             return;
         }
-        if (node.has("text") && node.get("text").isTextual()) {
-            sb.append(node.get("text").asText());
+        if (node.has("text") && node.get("text").isString()) {
+            sb.append(node.get("text").asString());
         }
         JsonNode content = node.path("content");
         if (content.isArray()) {
@@ -484,6 +484,6 @@ public class JiraEventNormalizerV2 {
         if (value.isMissingNode() || value.isNull()) {
             return null;
         }
-        return value.asText();
+        return value.asString();
     }
 }

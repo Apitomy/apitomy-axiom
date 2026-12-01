@@ -1,7 +1,8 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.core.events.schema.EventSchemaRegistry;
 
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** Test normalizer that fails the test if any produced event does not match its JSON Schema. */
 class ValidatingJiraNormalizer extends JiraEventNormalizerV2 {
 
-    static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new ObjectMapper());
+    static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new JsonMapper());
 
     ValidatingJiraNormalizer(ObjectMapper mapper) {
         super(mapper);

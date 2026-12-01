@@ -1,6 +1,6 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -136,10 +136,10 @@ final class JiraIssueHistory {
         if (value.isNumber()) {
             double number = value.asDouble();
             return number == Math.rint(number) && !Double.isInfinite(number)
-                    ? String.valueOf(value.asLong()) : value.asText();
+                    ? String.valueOf(value.asLong()) : value.asString();
         }
         if (value.isValueNode()) {
-            return value.asText();
+            return value.asString();
         }
         if (value.isArray()) {
             List<String> parts = new ArrayList<>();
@@ -153,7 +153,7 @@ final class JiraIssueHistory {
         }
         for (String key : List.of("value", "name", "displayName", "key")) {
             if (value.hasNonNull(key)) {
-                return value.get(key).asText();
+                return value.get(key).asString();
             }
         }
         return value.toString();
@@ -177,7 +177,7 @@ final class JiraIssueHistory {
         }
         JsonNode labels = fields.path("labels");
         if (labels.isArray()) {
-            labels.forEach(label -> state.labels.add(label.asText()));
+            labels.forEach(label -> state.labels.add(label.asString()));
         }
         state.resolution = textOrNull(fields.path("resolution"), "name");
         state.priority = textOrNull(fields.path("priority"), "name");

@@ -1,11 +1,10 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.api.beans.DashboardTab;
 import io.apitomy.axiom.api.beans.ImportResult;
 import io.apitomy.axiom.api.beans.ImportSkippedItem;
@@ -40,6 +39,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -328,7 +328,7 @@ public class ImportExportService {
         int subscriptions = importSubscriptions(pack.path("subscriptions"));
         int dashboards = upsertDashboards(pack.path("dashboards"))[0];
 
-        String packName = pack.path("metadata").path("name").asText("unnamed");
+        String packName = pack.path("metadata").path("name").asString("unnamed");
         LOG.infof("Imported configuration pack '%s': %d tools, %d toolsets, %d MCP servers, "
                         + "%d action types, %d session templates, "
                         + "%d event sources, %d subscriptions, "
@@ -391,7 +391,7 @@ public class ImportExportService {
         int[] subscriptions = upsertSubscriptions(pack.path("subscriptions"));
         int[] dashboards = upsertDashboards(pack.path("dashboards"));
 
-        String packName = pack.path("metadata").path("name").asText("unnamed");
+        String packName = pack.path("metadata").path("name").asString("unnamed");
         LOG.infof("Upserted MCP servers: %d created, %d updated", mcpServers[0], mcpServers[1]);
         LOG.infof("Upserted configuration pack '%s': %d tools created, %d updated; "
                         + "%d action types created, %d updated; "
@@ -459,7 +459,7 @@ public class ImportExportService {
         Set<String> dashboardNames = new HashSet<>();
         for (JsonNode item : pack.path("dashboards")) {
             List<ConfigProblem> errors = new ArrayList<>(validateDashboard(item));
-            String trimmedName = item.path("name").asText("").trim();
+            String trimmedName = item.path("name").asString("").trim();
             if (!trimmedName.isEmpty() && !dashboardNames.add(trimmedName)) {
                 errors.add(ConfigProblem.error("name", "duplicate-dashboard-name",
                         "Duplicate dashboard name in pack: '" + trimmedName + "'"));
@@ -475,12 +475,12 @@ public class ImportExportService {
     }
 
     private static String itemName(JsonNode item) {
-        String name = item.path("name").asText("");
+        String name = item.path("name").asString("");
         if (name.isBlank()) {
-            name = item.path("id").asText("");
+            name = item.path("id").asString("");
         }
         if (name.isBlank()) {
-            name = item.path("templateId").asText("");
+            name = item.path("templateId").asString("");
         }
         return name;
     }
@@ -511,9 +511,9 @@ public class ImportExportService {
     private void normalizeAllowedTools(JsonNode actionTypes) {
         for (JsonNode item : actionTypes) {
             JsonNode tools = item.path("allowedTools");
-            if (item instanceof ObjectNode obj && tools.isTextual()) {
+            if (item instanceof ObjectNode obj && tools.isString()) {
                 ArrayNode arr = objectMapper.createArrayNode();
-                for (String t : tools.asText().split(",")) {
+                for (String t : tools.asString().split(",")) {
                     if (!t.isBlank()) {
                         arr.add(t.trim());
                     }
@@ -526,9 +526,9 @@ public class ImportExportService {
     private void normalizeWorkflowContent(JsonNode workflows) {
         for (JsonNode item : workflows) {
             JsonNode content = item.path("content");
-            if (item instanceof ObjectNode obj && content.isTextual()) {
+            if (item instanceof ObjectNode obj && content.isString()) {
                 try {
-                    JsonNode parsed = objectMapper.readTree(content.asText());
+                    JsonNode parsed = objectMapper.readTree(content.asString());
                     if (parsed != null && parsed.isObject()) {
                         obj.set("content", parsed);
                     }
@@ -566,7 +566,7 @@ public class ImportExportService {
         if (arr.isArray()) {
             Set<String> seen = new HashSet<>();
             for (JsonNode f : arr) {
-                String name = f.path("name").asText(null);
+                String name = f.path("name").asString(null);
                 if (name == null || name.isBlank()) {
                     throw badImport("A " + key + " field is missing a name.");
                 }
@@ -577,7 +577,7 @@ public class ImportExportService {
                 if (!seen.add(name)) {
                     throw badImport("Duplicate " + key + " field name '" + name + "'.");
                 }
-                String type = f.path("type").asText("string");
+                String type = f.path("type").asString("string");
                 if (!VALID_FIELD_TYPES.contains(type)) {
                     LOG.warnf("Invalid field type '%s' for field '%s', defaulting to 'string'",
                             type, name);
@@ -587,7 +587,7 @@ public class ImportExportService {
                         name,
                         type,
                         f.path("required").asBoolean(false),
-                        f.path("description").asText(null)));
+                        f.path("description").asString(null)));
             }
         }
         return out;
@@ -612,7 +612,7 @@ public class ImportExportService {
         JsonNode items = pack.path(section);
         if (!items.isArray()) return;
         for (JsonNode item : items) {
-            String name = item.path(nameField).asText(null);
+            String name = item.path(nameField).asString(null);
             if (name == null) continue;
             // Dashboards are upserted by trimmed name, so conflicts must be checked the same way.
             if ("dashboard".equals(type)) {
@@ -643,7 +643,7 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             ToolDefinitionEntity entity = new ToolDefinitionEntity();
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
             entity.parameters = jsonOrNull(item, "parameters");
             entity.scriptTemplate = textOrNull(item, "scriptTemplate");
@@ -651,7 +651,7 @@ public class ImportExportService {
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
                 for (JsonNode l : labelsNode) {
-                    entity.labels.add(l.asText());
+                    entity.labels.add(l.asString());
                 }
             }
             entity.persist();
@@ -665,7 +665,7 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             ToolsetEntity entity = new ToolsetEntity();
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
             entity.tools = csvOrNull(item, "tools");
             entity.persist();
@@ -690,7 +690,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            McpServerEntity entity = McpServerEntity.find("name", item.path("name").asText()).firstResult();
+            McpServerEntity entity = McpServerEntity.find("name", item.path("name").asString()).firstResult();
             boolean isNew = entity == null;
             if (isNew) {
                 entity = new McpServerEntity();
@@ -704,7 +704,7 @@ public class ImportExportService {
     }
 
     private void applyMcpServerFields(McpServerEntity entity, JsonNode item) {
-        entity.name = item.path("name").asText();
+        entity.name = item.path("name").asString();
         entity.description = textOrNull(item, "description");
         entity.serverCommand = textOrNull(item, "serverCommand");
         entity.serverArgs = jsonOrNull(item, "serverArgs");
@@ -723,9 +723,9 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             ActionTypeEntity entity = new ActionTypeEntity();
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
-            entity.executionMode = item.path("executionMode").asText("agent");
+            entity.executionMode = item.path("executionMode").asString("agent");
             entity.inputs.addAll(importFields(item, "inputs"));
             entity.outputs.addAll(importFields(item, "outputs"));
             entity.allowedTools = csvOrNull(item, "allowedTools");
@@ -741,7 +741,7 @@ public class ImportExportService {
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
                 for (JsonNode l : labelsNode) {
-                    entity.labels.add(l.asText());
+                    entity.labels.add(l.asString());
                 }
             }
             readMcpServers(item, entity.mcpServers);
@@ -755,7 +755,7 @@ public class ImportExportService {
         if (!items.isArray()) return 0;
         int count = 0;
         for (JsonNode item : items) {
-            String templateId = item.path("templateId").asText(null);
+            String templateId = item.path("templateId").asString(null);
             if (templateId == null || templateId.isBlank()) {
                 templateId = UUID.randomUUID().toString();
             }
@@ -765,7 +765,7 @@ public class ImportExportService {
             }
             SessionTemplateEntity entity = new SessionTemplateEntity();
             entity.templateId = templateId;
-            entity.name = item.path("name").asText("");
+            entity.name = item.path("name").asString("");
             entity.description = textOrNull(item, "description");
             entity.systemPrompt = textOrNull(item, "systemPrompt");
             entity.welcomeMessage = textOrNull(item, "welcomeMessage");
@@ -779,13 +779,13 @@ public class ImportExportService {
             JsonNode mcpNode = item.path("mcpServers");
             if (mcpNode.isArray()) {
                 for (JsonNode s : mcpNode) {
-                    entity.mcpServers.add(s.asText());
+                    entity.mcpServers.add(s.asString());
                 }
             }
             JsonNode toolsNode = item.path("allowedTools");
             if (toolsNode.isArray()) {
                 for (JsonNode t : toolsNode) {
-                    entity.allowedTools.add(t.asText());
+                    entity.allowedTools.add(t.asString());
                 }
             }
             entity.persist();
@@ -800,7 +800,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText();
+            String name = item.path("name").asString();
             ToolDefinitionEntity entity = ToolDefinitionEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -816,7 +816,7 @@ public class ImportExportService {
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
                 for (JsonNode l : labelsNode) {
-                    entity.labels.add(l.asText());
+                    entity.labels.add(l.asString());
                 }
             }
             entity.persist();
@@ -830,7 +830,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText();
+            String name = item.path("name").asString();
             ActionTypeEntity entity = ActionTypeEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -838,7 +838,7 @@ public class ImportExportService {
                 entity.name = name;
             }
             entity.description = textOrNull(item, "description");
-            entity.executionMode = item.path("executionMode").asText("agent");
+            entity.executionMode = item.path("executionMode").asString("agent");
             entity.inputs.clear();
             entity.inputs.addAll(importFields(item, "inputs"));
             entity.outputs.clear();
@@ -857,7 +857,7 @@ public class ImportExportService {
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
                 for (JsonNode l : labelsNode) {
-                    entity.labels.add(l.asText());
+                    entity.labels.add(l.asString());
                 }
             }
             entity.mcpServers.clear();
@@ -873,7 +873,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText();
+            String name = item.path("name").asString();
             ToolsetEntity entity = ToolsetEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -893,7 +893,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String templateId = item.path("templateId").asText(null);
+            String templateId = item.path("templateId").asString(null);
             if (templateId == null || templateId.isBlank()) {
                 templateId = UUID.randomUUID().toString();
             }
@@ -913,7 +913,7 @@ public class ImportExportService {
                 entity.mcpServers.clear();
                 entity.allowedTools.clear();
             }
-            entity.name = item.path("name").asText("");
+            entity.name = item.path("name").asString("");
             entity.description = textOrNull(item, "description");
             entity.systemPrompt = textOrNull(item, "systemPrompt");
             entity.welcomeMessage = textOrNull(item, "welcomeMessage");
@@ -927,13 +927,13 @@ public class ImportExportService {
             JsonNode mcpNode = item.path("mcpServers");
             if (mcpNode.isArray()) {
                 for (JsonNode s : mcpNode) {
-                    entity.mcpServers.add(s.asText());
+                    entity.mcpServers.add(s.asString());
                 }
             }
             JsonNode toolsNode = item.path("allowedTools");
             if (toolsNode.isArray()) {
                 for (JsonNode t : toolsNode) {
-                    entity.allowedTools.add(t.asText());
+                    entity.allowedTools.add(t.asString());
                 }
             }
             entity.persist();
@@ -1041,8 +1041,8 @@ public class ImportExportService {
         JsonNode node = item.path("mcpServers");
         if (node.isArray()) {
             for (JsonNode s : node) {
-                if (!target.contains(s.asText())) {
-                    target.add(s.asText());
+                if (!target.contains(s.asString())) {
+                    target.add(s.asString());
                 }
             }
         }
@@ -1138,12 +1138,12 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             EventSourceEntity entity = new EventSourceEntity();
-            entity.id = item.path("id").asText();
-            entity.name = item.path("name").asText();
+            entity.id = item.path("id").asString();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
-            entity.sourceType = item.path("sourceType").asText("github");
+            entity.sourceType = item.path("sourceType").asString("github");
             entity.enabled = item.path("enabled").asBoolean(false);
-            entity.baseUrl = BaseUrls.normalize(item.path("baseUrl").asText(""));
+            entity.baseUrl = BaseUrls.normalize(item.path("baseUrl").asString(""));
             entity.secretName = textOrNull(item, "secretName");
             entity.pollInterval = item.has("pollInterval") ? item.path("pollInterval").asInt() : null;
             entity.configuration = jsonOrNull(item, "configuration");
@@ -1161,7 +1161,7 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             EventSubscriptionEntity entity = new EventSubscriptionEntity();
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
             entity.enabled = item.path("enabled").asBoolean(false);
             entity.filters = textOrNull(item, "filterExpression");
@@ -1170,7 +1170,7 @@ public class ImportExportService {
             entity.labels = new ArrayList<>();
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
-                for (JsonNode l : labelsNode) entity.labels.add(l.asText());
+                for (JsonNode l : labelsNode) entity.labels.add(l.asString());
             }
             String pef = textOrNull(item, "processEventsFrom");
             entity.processEventsFrom = pef != null ? Instant.parse(pef) : Instant.now();
@@ -1186,7 +1186,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String id = item.path("id").asText();
+            String id = item.path("id").asString();
             EventSourceEntity entity = EventSourceEntity.findById(id);
             boolean isNew = (entity == null);
             if (isNew) {
@@ -1194,11 +1194,11 @@ public class ImportExportService {
                 entity.id = id;
                 entity.createdOn = Instant.now();
             }
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
-            entity.sourceType = item.path("sourceType").asText("github");
+            entity.sourceType = item.path("sourceType").asString("github");
             entity.enabled = item.path("enabled").asBoolean(false);
-            entity.baseUrl = BaseUrls.normalize(item.path("baseUrl").asText(""));
+            entity.baseUrl = BaseUrls.normalize(item.path("baseUrl").asString(""));
             entity.secretName = textOrNull(item, "secretName");
             entity.pollInterval = item.has("pollInterval") ? item.path("pollInterval").asInt() : null;
             entity.configuration = jsonOrNull(item, "configuration");
@@ -1214,7 +1214,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText();
+            String name = item.path("name").asString();
             EventSubscriptionEntity entity = EventSubscriptionEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -1230,7 +1230,7 @@ public class ImportExportService {
             entity.labels.clear();
             JsonNode labelsNode = item.path("labels");
             if (labelsNode.isArray()) {
-                for (JsonNode l : labelsNode) entity.labels.add(l.asText());
+                for (JsonNode l : labelsNode) entity.labels.add(l.asString());
             }
             String pef = textOrNull(item, "processEventsFrom");
             if (pef != null) {
@@ -1277,7 +1277,7 @@ public class ImportExportService {
         if (e.tabs != null && !e.tabs.isBlank()) {
             try {
                 tabs = objectMapper.readTree(e.tabs);
-            } catch (JsonProcessingException ex) {
+            } catch (JacksonException ex) {
                 LOG.warnf("Exporting dashboard '%s' with empty tabs: stored tabs are malformed", e.name);
             }
         }
@@ -1294,7 +1294,7 @@ public class ImportExportService {
             return List.of(ConfigProblem.error("tabs", "invalid-dashboard-tabs",
                     "Dashboard tabs are malformed: " + ex.getMessage()));
         }
-        String name = item.path("name").isTextual() ? item.path("name").asText() : null;
+        String name = item.path("name").isString() ? item.path("name").asString() : null;
         return DashboardValidator.validate(name, tabs).stream()
                 .map(message -> ConfigProblem.error("", "invalid-dashboard", message))
                 .toList();
@@ -1321,7 +1321,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText().trim();
+            String name = item.path("name").asString().trim();
             DashboardEntity entity = DashboardEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -1332,12 +1332,12 @@ public class ImportExportService {
             entity.description = textOrNull(item, "description");
             try {
                 entity.tabs = objectMapper.writeValueAsString(parseDashboardTabs(item));
-            } catch (JsonProcessingException ex) {
+            } catch (JacksonException ex) {
                 throw badImport("Failed to serialize tabs of dashboard '" + name + "'");
             }
             entity.labels.clear();
             for (JsonNode label : item.path("labels")) {
-                entity.labels.add(label.asText());
+                entity.labels.add(label.asString());
             }
             boolean wantsDefault = item.path("isDefault").asBoolean(false);
             long otherDefaults = isNew
@@ -1356,7 +1356,7 @@ public class ImportExportService {
         int count = 0;
         for (JsonNode item : items) {
             WorkflowDefinitionEntity entity = new WorkflowDefinitionEntity();
-            entity.name = item.path("name").asText();
+            entity.name = item.path("name").asString();
             entity.description = textOrNull(item, "description");
             entity.content = jsonOrNull(item, "content");
             entity.createdOn = Instant.now();
@@ -1372,7 +1372,7 @@ public class ImportExportService {
         if (!items.isArray()) return new int[]{0, 0};
         int created = 0, updated = 0;
         for (JsonNode item : items) {
-            String name = item.path("name").asText();
+            String name = item.path("name").asString();
             WorkflowDefinitionEntity entity = WorkflowDefinitionEntity.find("name", name).firstResult();
             boolean isNew = (entity == null);
             if (isNew) {
@@ -1438,7 +1438,7 @@ public class ImportExportService {
 
     private String textOrNull(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isMissingNode() || value.isNull() ? null : value.asText();
+        return value.isMissingNode() || value.isNull() ? null : value.asString();
     }
 
     private String jsonOrNull(JsonNode node, String field) {
@@ -1448,7 +1448,7 @@ public class ImportExportService {
         if (value.isObject() || value.isArray()) return value.toString();
         // If it's a string that looks like JSON (e.g., from an old export that
         // double-encoded the value), use the string content directly
-        if (value.isTextual()) return value.asText();
+        if (value.isString()) return value.asString();
         return value.toString();
     }
 
@@ -1464,13 +1464,13 @@ public class ImportExportService {
         if (value.isArray()) {
             List<String> items = new ArrayList<>();
             for (JsonNode item : value) {
-                String text = item.asText("").trim();
+                String text = item.asString("").trim();
                 if (!text.isEmpty()) {
                     items.add(text);
                 }
             }
             return items.isEmpty() ? null : String.join(",", items);
         }
-        return value.asText();
+        return value.asString();
     }
 }

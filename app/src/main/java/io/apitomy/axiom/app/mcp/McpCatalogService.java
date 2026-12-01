@@ -1,13 +1,14 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.McpCatalogEntry;
 import io.apitomy.axiom.api.beans.McpCatalogInput;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,7 +100,7 @@ public class McpCatalogService {
                 }
                 return fromRegistry(objectMapper.readTree(body));
             }
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             throw new RegistryUnavailableException("Could not reach the MCP Registry at " + registryUrl + ": "
                     + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()), e);
         } catch (InterruptedException e) {
@@ -182,7 +183,7 @@ public class McpCatalogService {
                 entries.add(entry);
             }
             return List.copyOf(entries);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new UncheckedIOException("Failed to load the curated MCP catalog", e);
         }
     }
@@ -224,7 +225,7 @@ public class McpCatalogService {
         Map<String, McpCatalogEntry> byName = new LinkedHashMap<>();
         for (JsonNode item : response.path("servers")) {
             JsonNode server = item.has("server") ? item.get("server") : item;
-            String id = server.path("name").asText("");
+            String id = server.path("name").asString("");
             if (id.isEmpty() || byName.containsKey(id)) {
                 continue;
             }
@@ -235,11 +236,11 @@ public class McpCatalogService {
 
     private static Optional<McpCatalogEntry> toEntry(JsonNode server) {
         McpCatalogEntry e = new McpCatalogEntry();
-        String id = server.path("name").asText();
+        String id = server.path("name").asString();
         e.setId(id);
         e.setSource(McpCatalogEntry.Source.REGISTRY);
         e.setName(suggestName(id));
-        e.setTitle(server.hasNonNull("title") ? server.get("title").asText() : id);
+        e.setTitle(server.hasNonNull("title") ? server.get("title").asString() : id);
         e.setDescription(text(server, "description"));
         e.setVersion(text(server, "version"));
         String homepage = text(server, "websiteUrl");
@@ -257,9 +258,9 @@ public class McpCatalogService {
             JsonNode p = pypi.get();
             stdio(e, "uvx", List.of(versioned(p, "==")), p);
         } else if (remote != null) {
-            e.setTransport("sse".equals(remote.path("type").asText()) ? McpCatalogEntry.Transport.SSE
+            e.setTransport("sse".equals(remote.path("type").asString()) ? McpCatalogEntry.Transport.SSE
                     : McpCatalogEntry.Transport.HTTP);
-            e.setUrl(remote.path("url").asText());
+            e.setUrl(remote.path("url").asString());
             for (JsonNode h : remote.path("headers")) {
                 McpCatalogInput input = input(h);
                 String value = text(h, "value");
@@ -277,11 +278,11 @@ public class McpCatalogService {
             List<String> args = new ArrayList<>(List.of("run", "-i", "--rm"));
             for (JsonNode env : p.path("environmentVariables")) {
                 args.add("-e");
-                args.add(env.path("name").asText());
+                args.add(env.path("name").asString());
             }
-            String image = p.path("identifier").asText();
+            String image = p.path("identifier").asString();
             if (p.hasNonNull("version") && !image.contains(":")) {
-                image = image + ":" + p.get("version").asText();
+                image = image + ":" + p.get("version").asString();
             }
             args.add(image);
             stdio(e, "docker", args, p);
@@ -301,13 +302,13 @@ public class McpCatalogService {
         for (JsonNode a : pkg.path("packageArguments")) {
             String value = text(a, "value") != null ? text(a, "value") : text(a, "default");
             boolean required = a.path("isRequired").asBoolean(false);
-            if ("named".equals(a.path("type").asText())) {
+            if ("named".equals(a.path("type").asString())) {
                 if (value != null) {
-                    args.add(a.path("name").asText());
+                    args.add(a.path("name").asString());
                     args.add(value);
                 } else if (required) {
                     String name = argName(a, "arg" + (++positional));
-                    args.add(a.path("name").asText());
+                    args.add(a.path("name").asString());
                     args.add("{arg:" + name + "}");
                     addArgument(e, argNames, name, a);
                 }
@@ -349,7 +350,7 @@ public class McpCatalogService {
 
     private static McpCatalogInput input(JsonNode node) {
         McpCatalogInput input = new McpCatalogInput();
-        input.setName(node.path("name").asText());
+        input.setName(node.path("name").asString());
         input.setDescription(text(node, "description"));
         input.setRequired(node.path("isRequired").asBoolean(false));
         input.setSecret(node.path("isSecret").asBoolean(false));
@@ -358,8 +359,8 @@ public class McpCatalogService {
 
     private static Optional<JsonNode> findPackage(JsonNode packages, String registryType) {
         for (JsonNode p : packages) {
-            if (registryType.equals(p.path("registryType").asText())
-                    && "stdio".equals(p.path("transport").path("type").asText("stdio"))) {
+            if (registryType.equals(p.path("registryType").asString())
+                    && "stdio".equals(p.path("transport").path("type").asString("stdio"))) {
                 return Optional.of(p);
             }
         }
@@ -368,9 +369,9 @@ public class McpCatalogService {
 
     private static JsonNode firstRemote(JsonNode remotes) {
         for (JsonNode r : remotes) {
-            String type = r.path("type").asText();
+            String type = r.path("type").asString();
             if (("streamable-http".equals(type) || "sse".equals(type)) && r.hasNonNull("url")
-                    && !r.get("url").asText().contains("{")) {
+                    && !r.get("url").asString().contains("{")) {
                 return r;
             }
         }
@@ -378,7 +379,7 @@ public class McpCatalogService {
     }
 
     private static String versioned(JsonNode pkg, String separator) {
-        String identifier = pkg.path("identifier").asText();
+        String identifier = pkg.path("identifier").asString();
         String version = text(pkg, "version");
         return version == null || version.isBlank() || "latest".equals(version) ? identifier
                 : identifier + separator + version;
@@ -402,6 +403,6 @@ public class McpCatalogService {
 
     private static String text(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        return v.isValueNode() && !v.isNull() ? v.asText() : null;
+        return v.isValueNode() && !v.isNull() ? v.asString() : null;
     }
 }

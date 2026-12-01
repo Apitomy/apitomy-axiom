@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
 import org.junit.jupiter.api.Test;
@@ -95,7 +95,7 @@ class AssistantSessionDriverDelegationTest {
         List<SseEvent> userMessages = session.getEventHistory().stream()
                 .filter(e -> "user_message".equals(e.type())).toList();
         assertEquals(1, userMessages.size());
-        assertEquals("hello", userMessages.get(0).data().path("content").asText());
+        assertEquals("hello", userMessages.get(0).data().path("content").asString());
     }
 
     @Test
@@ -114,10 +114,10 @@ class AssistantSessionDriverDelegationTest {
         SseEvent userMessage = history.get(history.size() - 2);
         SseEvent error = history.get(history.size() - 1);
         assertEquals("user_message", userMessage.type());
-        assertEquals("hello", userMessage.data().path("content").asText());
+        assertEquals("hello", userMessage.data().path("content").asString());
         assertEquals("session_error", error.type());
-        assertEquals("MessageNotDelivered", error.data().path("name").asText());
-        assertEquals("Message was not delivered: connection refused", error.data().path("message").asText());
+        assertEquals("MessageNotDelivered", error.data().path("name").asString());
+        assertEquals("Message was not delivered: connection refused", error.data().path("message").asString());
     }
 
     @Test
@@ -133,7 +133,7 @@ class AssistantSessionDriverDelegationTest {
 
         List<SseEvent> history = session.getEventHistory();
         assertEquals("Message was not delivered: IllegalStateException",
-                history.get(history.size() - 1).data().path("message").asText());
+                history.get(history.size() - 1).data().path("message").asString());
     }
 
     @Test

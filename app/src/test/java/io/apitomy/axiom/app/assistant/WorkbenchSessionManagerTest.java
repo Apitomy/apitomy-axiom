@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriverFactory;
@@ -78,8 +78,8 @@ class WorkbenchSessionManagerTest {
         assertTrue(session.hasCapability(SessionCapability.COMPOSITION));
         JsonNode config = mapper.readTree(Files.readString(session.getSessionDirectory().resolve("mcp-config.json")));
         JsonNode env = config.path("mcpServers").path("workbench").path("env");
-        assertEquals("42", env.path("AXIOM_COMPOSITION_ID").asText());
-        assertEquals(session.getMcpToken(), env.path("AXIOM_SESSION_TOKEN").asText());
+        assertEquals("42", env.path("AXIOM_COMPOSITION_ID").asString());
+        assertEquals(session.getMcpToken(), env.path("AXIOM_SESSION_TOKEN").asString());
         assertEquals("42", Files.readString(session.getSessionDirectory().resolve("composition")).trim());
     }
 
@@ -87,12 +87,12 @@ class WorkbenchSessionManagerTest {
     void seededHistoryIsVisibleAndJournaledOnce() throws IOException {
         ObjectNode data = mapper.createObjectNode().put("content", "earlier question");
         AssistantSession session = create(List.of(new SseEvent("user_message", data)));
-        assertEquals("earlier question", session.getEventHistory().get(0).data().path("content").asText());
+        assertEquals("earlier question", session.getEventHistory().get(0).data().path("content").asString());
         manager.journal(session.getId()).flush();
         List<SseEvent> journaled = HistoryJournal.load(
                 session.getSessionDirectory().resolve(HistoryJournal.FILE_NAME), mapper);
         assertEquals(1, journaled.stream()
-                .filter(e -> "earlier question".equals(e.data().path("content").asText())).count());
+                .filter(e -> "earlier question".equals(e.data().path("content").asString())).count());
     }
 
     @Test

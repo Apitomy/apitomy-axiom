@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.McpConfigGenerator;
 import io.apitomy.axiom.app.TaskExecutionService;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
@@ -39,7 +40,7 @@ class McpServerEndToEndTest {
     @Inject
     McpConfigGenerator generator;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @AfterEach
     void cleanUp() {
@@ -84,8 +85,8 @@ class McpServerEndToEndTest {
         Path config = QuarkusTransaction.requiringNew().call(() ->
                 generator.generateMcpConfig(9401L, Map.of("TASK_ONLY", "x"), allowed));
         JsonNode server = mapper.readTree(Files.readString(config)).path("mcpServers").path("e2e-fake");
-        assertEquals("node", server.path("command").asText());
-        assertEquals("tok-123", server.path("env").path("FAKE_TOKEN").asText());
+        assertEquals("node", server.path("command").asString());
+        assertEquals("tok-123", server.path("env").path("FAKE_TOKEN").asString());
         assertTrue(server.path("env").path("TASK_ONLY").isMissingNode(), "task env must not leak to the server");
 
         // A referenced server cannot be deleted.

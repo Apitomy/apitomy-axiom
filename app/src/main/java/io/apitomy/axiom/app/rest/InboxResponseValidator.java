@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.Map;
 @ApplicationScoped
 public class InboxResponseValidator {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = new JsonMapper();
 
     /**
      * Validates a response map against the output schema JSON.
@@ -38,9 +39,9 @@ public class InboxResponseValidator {
             }
 
             for (JsonNode field : fields) {
-                String name = field.path("name").asText();
+                String name = field.path("name").asString();
                 boolean required = field.path("required").asBoolean(false);
-                String type = field.path("type").asText("text");
+                String type = field.path("type").asString("text");
 
                 Object value = response.get(name);
 
@@ -78,7 +79,7 @@ public class InboxResponseValidator {
                 if (options.isArray()) {
                     List<String> allowedValues = new ArrayList<>();
                     for (JsonNode opt : options) {
-                        allowedValues.add(opt.path("value").asText());
+                        allowedValues.add(opt.path("value").asString());
                     }
                     if (!allowedValues.contains(value.toString())) {
                         errors.add("Field '" + name + "' must be one of: " + allowedValues);

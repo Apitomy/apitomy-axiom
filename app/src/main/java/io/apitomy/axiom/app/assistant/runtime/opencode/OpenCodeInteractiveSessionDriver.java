@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.AssistantSession;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
@@ -601,7 +601,7 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
     }
 
     private void rememberUserMessageId(String eventName, JsonNode payload) {
-        String payloadType = payload.path("type").asText(eventName == null ? "" : eventName);
+        String payloadType = payload.path("type").asString(eventName == null ? "" : eventName);
         if (!"message.updated".equals(payloadType)) {
             return;
         }
@@ -611,15 +611,15 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
             return;
         }
 
-        String role = info.path("role").asText("");
-        String messageId = info.path("id").asText("");
+        String role = info.path("role").asString("");
+        String messageId = info.path("id").asString("");
         if ("user".equals(role) && !messageId.isBlank()) {
             userMessageIds.add(messageId);
         }
     }
 
     private boolean isEchoedUserMessagePart(String eventName, JsonNode payload) {
-        String payloadType = payload.path("type").asText(eventName == null ? "" : eventName);
+        String payloadType = payload.path("type").asString(eventName == null ? "" : eventName);
         if (!"message.part.updated".equals(payloadType)) {
             return false;
         }
@@ -628,9 +628,9 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
         if (!part.isObject()) {
             return false;
         }
-        String messageId = part.path("messageID").asText("");
+        String messageId = part.path("messageID").asString("");
         if (messageId.isBlank()) {
-            messageId = part.path("messageId").asText("");
+            messageId = part.path("messageId").asString("");
         }
         return !messageId.isBlank() && userMessageIds.contains(messageId);
     }
@@ -661,14 +661,14 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
             return false;
         }
         OpenCodeEventNormalizer currentNormalizer = normalizer;
-        String payloadType = payload.path("type").asText(eventName == null ? "" : eventName);
+        String payloadType = payload.path("type").asString(eventName == null ? "" : eventName);
         if ("session.created".equals(payloadType)
-                && currentSessionId.equals(payload.path("properties").path("info").path("parentID").asText(""))) {
+                && currentSessionId.equals(payload.path("properties").path("info").path("parentID").asString(""))) {
             currentNormalizer.registerChildSession(eventSessionId);
             return true;
         }
         if ("session.created".equals(payloadType)) {
-            String parentId = payload.path("properties").path("info").path("parentID").asText("");
+            String parentId = payload.path("properties").path("info").path("parentID").asString("");
             if (!parentId.isEmpty() && currentNormalizer.childSessionIds().contains(parentId)) {
                 currentNormalizer.registerNestedSession(eventSessionId, parentId);
                 return true;
@@ -694,9 +694,9 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
 
     /** Records a pending question so its response is sent to OpenCode's question endpoints. */
     private void rememberQuestion(JsonNode data) {
-        String requestId = data.path("requestId").asText("");
+        String requestId = data.path("requestId").asString("");
         if (!requestId.isEmpty()
-                && OpenCodeEventNormalizer.ASK_USER_QUESTION.equals(data.path("permission").asText(""))) {
+                && OpenCodeEventNormalizer.ASK_USER_QUESTION.equals(data.path("permission").asString(""))) {
             pendingQuestions.put(requestId, data.path("toolInput").path("questions"));
         }
     }
@@ -709,7 +709,7 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
         JsonNode answers = toolInput == null ? JsonNodeFactory.instance.objectNode() : toolInput.path("answers");
         List<List<String>> result = new ArrayList<>();
         for (JsonNode question : questions) {
-            String answer = answers.path(question.path("question").asText("")).asText("");
+            String answer = answers.path(question.path("question").asString("")).asString("");
             if (answer.isEmpty()) {
                 result.add(List.of());
             } else if (question.path("multiSelect").asBoolean(false)) {
@@ -725,28 +725,28 @@ public final class OpenCodeInteractiveSessionDriver implements InteractiveSessio
         if (payload == null || payload.isNull()) {
             return "";
         }
-        String eventSessionId = payload.path("sessionID").asText("");
+        String eventSessionId = payload.path("sessionID").asString("");
         if (eventSessionId.isEmpty()) {
-            eventSessionId = payload.path("sessionId").asText("");
+            eventSessionId = payload.path("sessionId").asString("");
         }
         if (eventSessionId.isEmpty()) {
-            eventSessionId = payload.path("session").path("id").asText("");
+            eventSessionId = payload.path("session").path("id").asString("");
         }
         if (eventSessionId.isEmpty()) {
             JsonNode properties = payload.path("properties");
             if (properties.isObject()) {
-                eventSessionId = properties.path("sessionID").asText("");
+                eventSessionId = properties.path("sessionID").asString("");
                 if (eventSessionId.isEmpty()) {
-                    eventSessionId = properties.path("sessionId").asText("");
+                    eventSessionId = properties.path("sessionId").asString("");
                 }
                 if (eventSessionId.isEmpty()) {
-                    eventSessionId = properties.path("session").path("id").asText("");
+                    eventSessionId = properties.path("session").path("id").asString("");
                 }
                 if (eventSessionId.isEmpty()) {
-                    eventSessionId = properties.path("part").path("sessionID").asText("");
+                    eventSessionId = properties.path("part").path("sessionID").asString("");
                 }
                 if (eventSessionId.isEmpty()) {
-                    eventSessionId = properties.path("part").path("sessionId").asText("");
+                    eventSessionId = properties.path("part").path("sessionId").asString("");
                 }
             }
         }

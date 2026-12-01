@@ -1,6 +1,6 @@
 package io.apitomy.axiom.core.filters;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
@@ -60,7 +60,7 @@ public class EventFilterEvaluator {
             if (node.isMissingNode() || node.isNull()) {
                 return false;
             }
-            return matchesWildcard(node.asText(), rule.pattern());
+            return matchesWildcard(node.asString(), rule.pattern());
         }
         return false;
     }

@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.assistant.runtime;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.apitomy.axiom.app.assistant.AssistantSession;
 
 import java.io.IOException;

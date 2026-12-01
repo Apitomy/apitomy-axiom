@@ -1,7 +1,9 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -18,7 +20,7 @@ import java.util.function.Predicate;
  */
 final class OpenCodeEventFixtures {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private OpenCodeEventFixtures() {
     }
@@ -38,7 +40,7 @@ final class OpenCodeEventFixtures {
                 }
             }
             return events;
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             throw new UncheckedIOException(e);
         }
     }
@@ -50,20 +52,20 @@ final class OpenCodeEventFixtures {
 
     static boolean isSessionScoped(JsonNode event) {
         JsonNode properties = event.path("properties");
-        return !properties.path("sessionID").asText("").isEmpty()
-                || !properties.path("part").path("sessionID").asText("").isEmpty()
-                || !properties.path("info").path("sessionID").asText("").isEmpty();
+        return !properties.path("sessionID").asString("").isEmpty()
+                || !properties.path("part").path("sessionID").asString("").isEmpty()
+                || !properties.path("info").path("sessionID").asString("").isEmpty();
     }
 
     static Predicate<JsonNode> toolPart(String tool, String status) {
-        return event -> "message.part.updated".equals(event.path("type").asText())
-                && "tool".equals(event.path("properties").path("part").path("type").asText())
-                && tool.equals(event.path("properties").path("part").path("tool").asText())
-                && status.equals(event.path("properties").path("part").path("state").path("status").asText());
+        return event -> "message.part.updated".equals(event.path("type").asString())
+                && "tool".equals(event.path("properties").path("part").path("type").asString())
+                && tool.equals(event.path("properties").path("part").path("tool").asString())
+                && status.equals(event.path("properties").path("part").path("state").path("status").asString());
     }
 
     static Predicate<JsonNode> partOfType(String partType) {
-        return event -> "message.part.updated".equals(event.path("type").asText())
-                && partType.equals(event.path("properties").path("part").path("type").asText());
+        return event -> "message.part.updated".equals(event.path("type").asString())
+                && partType.equals(event.path("properties").path("part").path("type").asString());
     }
 }

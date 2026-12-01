@@ -1,8 +1,9 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.core.events.model.payloads.IssueAssignedPayload;
@@ -29,7 +30,7 @@ class JiraEventNormalizerV2Test {
 
     private static final String EVENT_SOURCE_ID = "test-jira-event-source";
     private static final String BASE_URL = "https://myorg.atlassian.net";
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = new JsonMapper();
 
     /** Cutoff time: events before this are ignored. */
     private static final Instant SINCE = Instant.parse("2026-09-18T00:00:00Z");
@@ -316,10 +317,10 @@ class JiraEventNormalizerV2Test {
         assertFalse(events.isEmpty());
         NormalizedEvent event = events.get(0);
         assertNotNull(event.sourceData());
-        assertEquals("10001", event.sourceData().get("jiraId").asText());
-        assertEquals("PROJ", event.sourceData().get("project").get("key").asText());
-        assertEquals("Test Project", event.sourceData().get("project").get("name").asText());
-        assertEquals("Bug", event.sourceData().get("issueType").get("name").asText());
+        assertEquals("10001", event.sourceData().get("jiraId").asString());
+        assertEquals("PROJ", event.sourceData().get("project").get("key").asString());
+        assertEquals("Test Project", event.sourceData().get("project").get("name").asString());
+        assertEquals("Bug", event.sourceData().get("issueType").get("name").asString());
     }
 
     // -- Test: ADF description is extracted ----------------------------------------

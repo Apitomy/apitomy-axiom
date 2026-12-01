@@ -1,8 +1,8 @@
 package io.apitomy.axiom.agents.claudecode;
-
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.agents.spi.process.BoundedProcessRunner;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
 import java.io.BufferedReader;
@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 public class ClaudeCodeSubprocess {
 
     private static final Logger LOG = Logger.getLogger(ClaudeCodeSubprocess.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private final List<String> command;
     private final java.io.File workingDirectory;
@@ -219,9 +219,9 @@ public class ClaudeCodeSubprocess {
             if (!structuredOutput.isMissingNode() && !structuredOutput.isNull()) {
                 result = MAPPER.writeValueAsString(structuredOutput);
             } else {
-                result = root.path("result").asText(null);
+                result = root.path("result").asString(null);
             }
-            String sessionId = root.path("session_id").asText(null);
+            String sessionId = root.path("session_id").asString(null);
 
             Double costUsd = null;
             if (root.has("total_cost_usd")) {
@@ -289,12 +289,12 @@ public class ClaudeCodeSubprocess {
     void logStreamEvent(String line) {
         try {
             JsonNode node = MAPPER.readTree(line);
-            String type = node.path("type").asText("");
+            String type = node.path("type").asString("");
 
             switch (type) {
                 case "assistant" -> {
                     if (streamModel == null) {
-                        String messageModel = node.path("message").path("model").asText(null);
+                        String messageModel = node.path("message").path("model").asString(null);
                         if (messageModel != null && !messageModel.isBlank()) {
                             streamModel = messageModel;
                         }
@@ -302,9 +302,9 @@ public class ClaudeCodeSubprocess {
                     JsonNode content = node.path("message").path("content");
                     if (content.isArray()) {
                         for (JsonNode block : content) {
-                            String blockType = block.path("type").asText("");
+                            String blockType = block.path("type").asString("");
                             if ("tool_use".equals(blockType)) {
-                                String toolName = block.path("name").asText("?");
+                                String toolName = block.path("name").asString("?");
                                 String input = block.path("input").toString();
                                 String inputPreview = input.length() > 150
                                         ? input.substring(0, 147) + "..."
@@ -312,7 +312,7 @@ public class ClaudeCodeSubprocess {
                                 LOG.tracef("  [claude] Tool call: %s — %s", toolName, inputPreview);
                                 logBuilder.toolCall(toolName, input);
                             } else if ("text".equals(blockType)) {
-                                String text = block.path("text").asText("");
+                                String text = block.path("text").asString("");
                                 if (!text.isBlank()) {
                                     String preview = text.length() > 120
                                             ? text.substring(0, 117) + "..."
@@ -325,7 +325,7 @@ public class ClaudeCodeSubprocess {
                     }
                 }
                 case "result" -> {
-                    String subtype = node.path("subtype").asText("");
+                    String subtype = node.path("subtype").asString("");
                     double cost = node.path("total_cost_usd").asDouble(0);
                     int turns = node.path("num_turns").asInt(0);
                     long durationMs = node.path("duration_ms").asLong(0);
@@ -337,7 +337,7 @@ public class ClaudeCodeSubprocess {
                         streamCostUsd = cost;
                     }
                     if (node.has("session_id")) {
-                        streamSessionId = node.path("session_id").asText(null);
+                        streamSessionId = node.path("session_id").asString(null);
                     }
                     JsonNode resultUsage = node.path("usage");
                     if (!resultUsage.isMissingNode()) {
@@ -356,10 +356,10 @@ public class ClaudeCodeSubprocess {
                     }
                 }
                 case "tool_result" -> {
-                    String toolName = node.path("name").asText("");
+                    String toolName = node.path("name").asString("");
                     boolean isError = node.path("is_error").asBoolean(false);
                     if (isError) {
-                        String errorContent = node.path("content").asText(
+                        String errorContent = node.path("content").asString(
                                 node.path("content").toString());
                         String errorPreview = errorContent.length() > 200
                                 ? errorContent.substring(0, 197) + "..."
@@ -372,9 +372,9 @@ public class ClaudeCodeSubprocess {
                     }
                 }
                 case "system" -> {
-                    String subtype = node.path("subtype").asText("");
+                    String subtype = node.path("subtype").asString("");
                     if ("init".equals(subtype)) {
-                        String model = node.path("model").asText(null);
+                        String model = node.path("model").asString(null);
                         if (model != null && !model.isBlank()) {
                             streamModel = model;
                             LOG.tracef("  [claude] Model: %s", model);

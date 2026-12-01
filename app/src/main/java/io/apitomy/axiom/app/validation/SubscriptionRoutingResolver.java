@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.entities.WorkflowDefinitionEntity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.WebApplicationException;
@@ -31,7 +31,7 @@ public class SubscriptionRoutingResolver {
         if (copy instanceof ArrayNode rules) {
             for (JsonNode rule : rules) {
                 if (rule instanceof ObjectNode obj && obj.hasNonNull(NAME_FIELD)) {
-                    String name = obj.get(NAME_FIELD).asText();
+                    String name = obj.get(NAME_FIELD).asString();
                     if (name.isBlank()) {
                         // A blank name is treated as absent, matching the validator
                         obj.remove(NAME_FIELD);

@@ -1,19 +1,19 @@
 package io.apitomy.axiom.core.events.schema;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,7 +35,7 @@ public class EventSchemaRegistry {
 
     private ObjectMapper objectMapper;
     private Map<String, ObjectNode> assembled;
-    private Map<String, JsonSchema> compiled;
+    private Map<String, Schema> compiled;
 
     /**
      * Loads and compiles every event schema.
@@ -48,14 +48,14 @@ public class EventSchemaRegistry {
         this.objectMapper = objectMapper;
         this.assembled = new TreeMap<>();
         this.compiled = new HashMap<>();
-        JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+        SchemaRegistry registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
         ObjectNode envelope = load("envelope.json");
         JsonNode defs = load("defs.json").path("$defs");
         for (EventType type : EventType.values()) {
             String name = type.value();
             ObjectNode schema = assemble(envelope, defs, load("payloads/" + name + ".json"), name);
             try {
-                JsonSchema jsonSchema = factory.getSchema(schema);
+                Schema jsonSchema = registry.getSchema(schema);
                 jsonSchema.initializeValidators();
                 compiled.put(name, jsonSchema);
             } catch (RuntimeException e) {
@@ -73,7 +73,7 @@ public class EventSchemaRegistry {
     public List<EventSchemaSummary> eventTypes() {
         List<EventSchemaSummary> result = new ArrayList<>();
         assembled.forEach((type, schema) ->
-                result.add(new EventSchemaSummary(type, schema.path("description").asText(""))));
+                result.add(new EventSchemaSummary(type, schema.path("description").asString(""))));
         return result;
     }
 
@@ -105,18 +105,22 @@ public class EventSchemaRegistry {
      * @return validation errors, sorted; empty if the event is valid
      */
     public List<String> validate(JsonNode eventJson) {
-        String type = eventJson.path("type").asText(null);
-        JsonSchema schema = type == null ? null : compiled.get(type);
+        String type = eventJson.path("type").asString(null);
+        Schema schema = type == null ? null : compiled.get(type);
         if (schema == null) {
             return List.of("$.type: unknown event type '" + type + "'");
         }
-        return schema.validate(eventJson).stream().map(ValidationMessage::getMessage).sorted().toList();
+        return schema.validate(eventJson).stream().map(EventSchemaRegistry::format).sorted().toList();
+    }
+
+    private static String format(Error error) {
+        return error.getInstanceLocation() + ": " + error.getMessage();
     }
 
     private static ObjectNode assemble(ObjectNode envelope, JsonNode defs, ObjectNode payload, String type) {
         ObjectNode schema = envelope.deepCopy();
         schema.put("title", type);
-        schema.put("description", payload.path("description").asText(""));
+        schema.put("description", payload.path("description").asString(""));
         schema.set("$defs", defs.deepCopy());
         ObjectNode properties = (ObjectNode) schema.get("properties");
         ((ObjectNode) properties.get("type")).put("const", type);
@@ -132,7 +136,7 @@ public class EventSchemaRegistry {
                 throw new IllegalStateException("Missing event schema resource: " + BASE + path);
             }
             return (ObjectNode) objectMapper.readTree(in);
-        } catch (IOException | ClassCastException e) {
+        } catch (JacksonException | ClassCastException | java.io.IOException e) {
             throw new IllegalStateException("Unreadable event schema resource: " + BASE + path, e);
         }
     }

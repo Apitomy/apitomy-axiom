@@ -1,7 +1,6 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.WorkflowDefinitionEntity;
 import io.apitomy.axiom.core.entities.WorkflowDefinitionVersionEntity;
@@ -13,6 +12,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +44,7 @@ public class WorkflowPublisher {
         Workflow workflow;
         try {
             workflow = objectMapper.readValue(entity.content, Workflow.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException("Invalid workflow JSON: " + e.getMessage(), 400);
         }
 

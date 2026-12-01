@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.api.beans.HumanContext;
 import io.apitomy.axiom.api.beans.HumanContextDetail;
 import io.apitomy.axiom.api.beans.OutputSchema;
@@ -22,7 +23,7 @@ import java.util.Map;
  */
 public final class WorkflowHumanTaskMapper {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final String DEFAULT_TITLE = "Human Task";
 
     private WorkflowHumanTaskMapper() {

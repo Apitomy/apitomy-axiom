@@ -1,11 +1,12 @@
 package io.apitomy.axiom.events.github.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.events.core.ApiResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -108,7 +109,7 @@ public class GitHubEventsApiClient {
                 return EventsPollResult.error(response.statusCode(),
                         "HTTP " + response.statusCode() + ": " + truncate(response.body(), 500));
             }
-        } catch (IOException | InterruptedException e) {
+        } catch ( JacksonException |IOException | InterruptedException e) {
             LOG.errorf(e, "Failed to call GitHub Events API: %s", url);
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -157,7 +158,7 @@ public class GitHubEventsApiClient {
                 return ApiResult.httpError(response.statusCode(),
                         "GET", url, null, response.body());
             }
-        } catch (IOException | InterruptedException e) {
+        } catch ( JacksonException |IOException | InterruptedException e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }

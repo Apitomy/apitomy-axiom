@@ -1,5 +1,5 @@
 package io.apitomy.axiom.app;
-
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.agents.spi.AgentResult;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.axiom.core.entities.TaskEntity;
@@ -8,8 +8,8 @@ import io.apitomy.axiom.core.entities.WorkflowDefinitionVersionEntity;
 import io.apitomy.axiom.core.entities.WorkflowEventSubscriptionEntity;
 import io.apitomy.axiom.core.entities.WorkflowRunEntity;
 import io.apitomy.axiom.core.entities.WorkflowWaitEntity;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -398,7 +398,7 @@ class WorkflowExecutionServiceTest {
         WorkflowRunEntity done = QuarkusTransaction.requiringNew().call(() ->
                 WorkflowRunEntity.findById(runId));
         assertEquals("completed", done.status);
-        return new ObjectMapper().readTree(done.instanceState).path("context");
+        return new JsonMapper().readTree(done.instanceState).path("context");
     }
 
     /**

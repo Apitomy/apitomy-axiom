@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 
@@ -167,7 +167,7 @@ public class OpenCodeEventNormalizer {
         String rootChildId = childSessionId == null ? null : rootChildSession(childSessionId);
         String parentCallId = rootChildId == null ? null : parentCallByChild.get(rootChildId);
         return switch (resolvedType) {
-            case "message.part.updated" -> "tool".equals(eventData.path("part").path("type").asText(""))
+            case "message.part.updated" -> "tool".equals(eventData.path("part").path("type").asString(""))
                     ? childToolProgress(eventData.path("part"), rootChildId, parentCallId)
                     : Collections.emptyList();
             case "permission.asked", "permission.updated" -> {
@@ -189,12 +189,12 @@ public class OpenCodeEventNormalizer {
     }
 
     private List<SseEvent> childToolProgress(JsonNode part, String childSessionId, String parentCallId) {
-        String callId = firstNonBlank(part.path("callID").asText(""), part.path("id").asText(""));
+        String callId = firstNonBlank(part.path("callID").asString(""), part.path("id").asString(""));
         if (callId.isEmpty()) {
             return Collections.emptyList();
         }
         JsonNode state = part.path("state");
-        String tool = part.path("tool").asText("");
+        String tool = part.path("tool").asString("");
         JsonNode input = state.path("input");
         if (input.isObject() && input.size() > 0) {
             childToolCalls.put(callId, new ToolCall(tool, input));
@@ -203,7 +203,7 @@ public class OpenCodeEventNormalizer {
         }
         Set<String> calls = childToolCallIds.computeIfAbsent(childSessionId, key -> ConcurrentHashMap.newKeySet());
         calls.add(callId);
-        if ("pending".equals(state.path("status").asText("")) || parentCallId == null
+        if ("pending".equals(state.path("status").asString("")) || parentCallId == null
                 || !childProgressEmitted.add(callId)) {
             return Collections.emptyList();
         }
@@ -211,8 +211,8 @@ public class OpenCodeEventNormalizer {
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         data.put("toolUseId", parentCallId);
         data.put("taskId", childSessionId);
-        data.put("description", firstNonBlank(state.path("title").asText(""),
-                input.path("description").asText(""), tool));
+        data.put("description", firstNonBlank(state.path("title").asString(""),
+                input.path("description").asString(""), tool));
         data.put("lastToolName", tool);
         data.put("toolCount", calls.size());
         data.put("durationMs", start == null ? 0 : Math.max(0, System.currentTimeMillis() - start));
@@ -221,7 +221,7 @@ public class OpenCodeEventNormalizer {
 
     /** Emits subagent lifecycle events for a parent {@code task} tool part. */
     private void subagentLifecycle(String callId, JsonNode state, String status, List<SseEvent> events) {
-        String childSessionId = firstNonBlank(state.path("metadata").path("sessionId").asText(""),
+        String childSessionId = firstNonBlank(state.path("metadata").path("sessionId").asString(""),
                 childByParentCall.getOrDefault(callId, ""));
         if (childSessionId.isEmpty()) {
             return;
@@ -234,9 +234,9 @@ public class OpenCodeEventNormalizer {
             ObjectNode data = JsonNodeFactory.instance.objectNode();
             data.put("toolUseId", callId);
             data.put("taskId", childSessionId);
-            data.put("description", firstNonBlank(input.path("description").asText(""),
-                    state.path("title").asText("")));
-            data.put("subagentType", input.path("subagent_type").asText(""));
+            data.put("description", firstNonBlank(input.path("description").asString(""),
+                    state.path("title").asString("")));
+            data.put("subagentType", input.path("subagent_type").asString(""));
             events.add(new SseEvent("subagent_started", data));
         }
         if (("completed".equals(status) || "error".equals(status)) && subagentsCompleted.add(callId)) {
@@ -245,8 +245,8 @@ public class OpenCodeEventNormalizer {
             data.put("taskId", childSessionId);
             data.put("status", "completed".equals(status) ? "completed" : "failed");
             data.put("summary", subagentSummary("completed".equals(status)
-                    ? state.path("output").asText("")
-                    : firstNonBlank(state.path("error").asText(""), "Subagent failed")));
+                    ? state.path("output").asString("")
+                    : firstNonBlank(state.path("error").asString(""), "Subagent failed")));
             events.add(new SseEvent("subagent_completed", data));
         }
     }
@@ -290,7 +290,7 @@ public class OpenCodeEventNormalizer {
 
     private List<SseEvent> mapMessagePart(JsonNode eventData, JsonNode rawPayload) {
         JsonNode part = eventData.path("part");
-        String partType = part.path("type").asText("");
+        String partType = part.path("type").asString("");
         return switch (partType) {
             case "text" -> mapTextPart(part);
             case "reasoning" -> mapReasoningPart(part);
@@ -302,11 +302,11 @@ public class OpenCodeEventNormalizer {
     }
 
     private List<SseEvent> mapTextPart(JsonNode part) {
-        String text = part.path("text").asText("");
+        String text = part.path("text").asString("");
         if (text.isBlank()) {
             return Collections.emptyList();
         }
-        String partId = part.path("id").asText("");
+        String partId = part.path("id").asString("");
         if (!partId.isEmpty() && text.equals(lastTextByPart.put(partId, text))) {
             return Collections.emptyList();
         }
@@ -316,12 +316,12 @@ public class OpenCodeEventNormalizer {
     }
 
     private List<SseEvent> mapReasoningPart(JsonNode part) {
-        String partId = part.path("id").asText("");
+        String partId = part.path("id").asString("");
         if (partId.isEmpty()) {
             return List.of(new SseEvent("thinking", JsonNodeFactory.instance.objectNode()));
         }
         boolean firstSighting = reasoningPartsSeen.add(partId);
-        String text = part.path("text").asText("");
+        String text = part.path("text").asString("");
         boolean finished = !part.path("time").path("end").isMissingNode() && !part.path("time").path("end").isNull();
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         data.put("id", partId);
@@ -344,18 +344,18 @@ public class OpenCodeEventNormalizer {
     }
 
     private List<SseEvent> mapToolPart(JsonNode part) {
-        String callId = firstNonBlank(part.path("callID").asText(""), part.path("id").asText(""));
+        String callId = firstNonBlank(part.path("callID").asString(""), part.path("id").asString(""));
         JsonNode state = part.path("state");
         if (!callId.isEmpty()) {
             JsonNode input = state.path("input");
             ToolCall previous = toolCalls.get(callId);
             boolean hasInput = input.isObject() && input.size() > 0;
             if (previous == null || hasInput) {
-                toolCalls.put(callId, new ToolCall(part.path("tool").asText(""),
+                toolCalls.put(callId, new ToolCall(part.path("tool").asString(""),
                         hasInput ? input : JsonNodeFactory.instance.objectNode()));
             }
         }
-        String status = state.path("status").asText("");
+        String status = state.path("status").asString("");
         if (callId.isEmpty() || "pending".equals(status)) {
             return Collections.emptyList();
         }
@@ -363,7 +363,7 @@ public class OpenCodeEventNormalizer {
         if (toolUsesEmitted.add(callId)) {
             ObjectNode data = JsonNodeFactory.instance.objectNode();
             data.put("id", callId);
-            data.put("name", displayToolName(part.path("tool").asText("")));
+            data.put("name", displayToolName(part.path("tool").asString("")));
             data.set("input", state.path("input").isObject()
                     ? state.path("input")
                     : JsonNodeFactory.instance.objectNode());
@@ -373,17 +373,17 @@ public class OpenCodeEventNormalizer {
             ObjectNode data = JsonNodeFactory.instance.objectNode();
             data.put("toolUseId", callId);
             if ("completed".equals(status)) {
-                data.put("stdout", state.path("output").asText(""));
+                data.put("stdout", state.path("output").asString(""));
                 data.put("stderr", "");
             } else {
                 data.put("stdout", "");
-                data.put("stderr", firstNonBlank(state.path("error").asText(""), "Tool failed"));
+                data.put("stderr", firstNonBlank(state.path("error").asString(""), "Tool failed"));
             }
             data.put("interrupted", false);
             data.put("isError", "error".equals(status));
             events.add(new SseEvent("tool_result", data));
         }
-        if ("task".equals(part.path("tool").asText(""))) {
+        if ("task".equals(part.path("tool").asString(""))) {
             subagentLifecycle(callId, state, status, events);
         }
         if ("completed".equals(status) || "error".equals(status)) {
@@ -405,7 +405,7 @@ public class OpenCodeEventNormalizer {
     }
 
     private String resolvedEventType(String eventName, JsonNode payload) {
-        String payloadType = payload.path("type").asText("");
+        String payloadType = payload.path("type").asString("");
         if (!payloadType.isBlank()) {
             return payloadType;
         }
@@ -419,7 +419,7 @@ public class OpenCodeEventNormalizer {
     private List<SseEvent> permission(JsonNode payload) {
         ObjectNode data = permissionData(payload, toolCalls);
         SseEvent request = new SseEvent("permission_request", data);
-        String callId = data.path("toolUseId").asText("");
+        String callId = data.path("toolUseId").asString("");
         if (callId.isEmpty()) {
             return List.of(request);
         }
@@ -427,7 +427,7 @@ public class OpenCodeEventNormalizer {
             return List.of(request);
         }
         ToolCall call = toolCalls.get(callId);
-        String callName = call != null && !call.name().isEmpty() ? call.name() : data.path("permission").asText("");
+        String callName = call != null && !call.name().isEmpty() ? call.name() : data.path("permission").asString("");
         ObjectNode toolUse = JsonNodeFactory.instance.objectNode();
         toolUse.put("id", callId);
         toolUse.put("name", callName);
@@ -447,7 +447,7 @@ public class OpenCodeEventNormalizer {
     private List<SseEvent> question(JsonNode payload) {
         ObjectNode data = questionData(payload);
         SseEvent request = new SseEvent("permission_request", data);
-        String callId = data.path("toolUseId").asText("");
+        String callId = data.path("toolUseId").asString("");
         if (callId.isEmpty() || !toolUsesEmitted.add(callId)) {
             return List.of(request);
         }
@@ -471,14 +471,14 @@ public class OpenCodeEventNormalizer {
         ObjectNode input = JsonNodeFactory.instance.objectNode();
         input.set("questions", questions);
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("requestId", payload.path("id").asText(""));
+        data.put("requestId", payload.path("id").asString(""));
         // Same as toolName so the UI does not treat the request as a guard permission.
         data.put("permission", ASK_USER_QUESTION);
         data.put("toolName", ASK_USER_QUESTION);
         data.set("toolInput", input);
         data.set("patterns", JsonNodeFactory.instance.arrayNode());
         data.set("alwaysPatterns", JsonNodeFactory.instance.arrayNode());
-        String callId = payload.path("tool").path("callID").asText("");
+        String callId = payload.path("tool").path("callID").asString("");
         if (!callId.isEmpty()) {
             data.put("toolUseId", callId);
         }
@@ -487,20 +487,20 @@ public class OpenCodeEventNormalizer {
 
     /** Builds {@code permission_request} data, looking the tool call up in {@code calls}. */
     private ObjectNode permissionData(JsonNode payload, Map<String, ToolCall> calls) {
-        String callId = firstNonBlank(payload.path("tool").path("callID").asText(""),
-                payload.path("callID").asText(""));
+        String callId = firstNonBlank(payload.path("tool").path("callID").asString(""),
+                payload.path("callID").asString(""));
         ToolCall call = callId.isEmpty() ? null : calls.get(callId);
-        String permissionKey = firstNonBlank(payload.path("permission").asText(""),
-                payload.path("type").asText(""));
+        String permissionKey = firstNonBlank(payload.path("permission").asString(""),
+                payload.path("type").asString(""));
         String callName = call != null && !call.name().isEmpty() ? call.name() : permissionKey;
         ArrayNode patterns = JsonNodeFactory.instance.arrayNode();
         if (payload.path("patterns").isArray()) {
             payload.path("patterns").forEach(patterns::add);
-        } else if (payload.path("pattern").isTextual()) {
-            patterns.add(payload.path("pattern").asText());
+        } else if (payload.path("pattern").isString()) {
+            patterns.add(payload.path("pattern").asString());
         }
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("requestId", payload.path("id").asText(""));
+        data.put("requestId", payload.path("id").asString(""));
         data.put("permission", permissionKey);
         data.set("patterns", patterns);
         // Patterns OpenCode will approve for the rest of the session on an "always" reply.
@@ -533,8 +533,8 @@ public class OpenCodeEventNormalizer {
 
     private List<SseEvent> trackUsage(JsonNode eventData) {
         JsonNode info = eventData.path("info");
-        String messageId = info.path("id").asText("");
-        if (!"assistant".equals(info.path("role").asText("")) || messageId.isEmpty()
+        String messageId = info.path("id").asString("");
+        if (!"assistant".equals(info.path("role").asString("")) || messageId.isEmpty()
                 || settledMessages.contains(messageId)) {
             return Collections.emptyList();
         }
@@ -566,9 +566,9 @@ public class OpenCodeEventNormalizer {
 
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         data.put("sessionId", firstNonBlank(
-                payload.path("sessionID").asText(""),
-                payload.path("sessionId").asText(""),
-                payload.path("session_id").asText("")));
+                payload.path("sessionID").asString(""),
+                payload.path("sessionId").asString(""),
+                payload.path("session_id").asString("")));
         data.put("costUsd", sessionCostUsd);
         data.put("inputTokens", inputTokens);
         data.put("outputTokens", outputTokens);
@@ -580,11 +580,11 @@ public class OpenCodeEventNormalizer {
     /** Maps a provider retry status to a non-terminal notice; busy and idle are ignored. */
     private List<SseEvent> sessionStatus(JsonNode payload) {
         JsonNode status = payload.path("status");
-        if (!"retry".equals(status.path("type").asText(""))) {
+        if (!"retry".equals(status.path("type").asString(""))) {
             return Collections.emptyList();
         }
-        String attempt = status.path("attempt").isMissingNode() ? "?" : status.path("attempt").asText("?");
-        String reason = firstNonBlank(status.path("message").asText(""), "provider error");
+        String attempt = status.path("attempt").isMissingNode() ? "?" : status.path("attempt").asString("?");
+        String reason = firstNonBlank(status.path("message").asString(""), "provider error");
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         data.put("name", "ProviderRetry");
         data.put("message", "Retrying (attempt " + attempt + "): " + reason);
@@ -595,13 +595,13 @@ public class OpenCodeEventNormalizer {
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         JsonNode error = payload.path("error");
         String message = firstNonBlank(
-                error.path("data").path("message").asText(""),
-                error.path("message").asText(""),
-                payload.path("message").asText(""),
+                error.path("data").path("message").asString(""),
+                error.path("message").asString(""),
+                payload.path("message").asString(""),
                 "Session error"
         );
         data.put("message", message);
-        data.put("name", firstNonBlank(error.path("name").asText(""), "UnknownError"));
+        data.put("name", firstNonBlank(error.path("name").asString(""), "UnknownError"));
         return new SseEvent("session_error", data);
     }
 

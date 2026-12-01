@@ -23,8 +23,8 @@ class OpenCodeAssistantClientSseParserTest {
 
         assertEquals(1, events.size());
         assertEquals("message", events.get(0).eventName());
-        assertEquals("s1", events.get(0).payload().path("sessionID").asText());
-        assertEquals("hello", events.get(0).payload().path("part").path("text").asText());
+        assertEquals("s1", events.get(0).payload().path("sessionID").asString());
+        assertEquals("hello", events.get(0).payload().path("part").path("text").asString());
     }
 
     @Test
@@ -43,9 +43,9 @@ class OpenCodeAssistantClientSseParserTest {
 
         assertEquals(1, events.size());
         assertEquals("session.message.part", events.get(0).eventName());
-        assertEquals("s1", events.get(0).payload().path("sessionID").asText());
-        assertEquals("text", events.get(0).payload().path("part").path("type").asText());
-        assertEquals("hello", events.get(0).payload().path("part").path("text").asText());
+        assertEquals("s1", events.get(0).payload().path("sessionID").asString());
+        assertEquals("text", events.get(0).payload().path("part").path("type").asString());
+        assertEquals("hello", events.get(0).payload().path("part").path("text").asString());
     }
 
     @Test

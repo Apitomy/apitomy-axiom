@@ -2,9 +2,10 @@ package io.apitomy.axiom.app.composition;
 
 import io.apitomy.axiom.core.entities.CompositionEntity;
 import io.apitomy.axiom.core.entities.CompositionItemEntity;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.CompositionRevisionEntity;
@@ -218,7 +219,7 @@ class CompositionsResourceTest {
         CompositionItemEntity sub = service.addBlank(composition.id, ConfigItemType.SUBSCRIPTION, "rest-en-sub");
         ObjectNode subContent = (ObjectNode) service.contentOf(sub);
         subContent.put("filterExpression", "event.type == 'pr.created'");
-        subContent.set("routing", new ObjectMapper().readTree(
+        subContent.set("routing", new JsonMapper().readTree(
                 "[{\"type\": \"create-workflow\", \"workflowDefinitionName\": \"rest-en-wf\"}]"));
         service.save(composition.id, sub.id, subContent, sub.contentRevision, CompositionService.AUTHOR_USER, null);
         publisher.publish(composition.id, List.of(actionType.id, workflow.id, sub.id), false);

@@ -1,8 +1,8 @@
 package io.apitomy.axiom.agents.copilot;
-
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.agents.spi.process.BoundedProcessRunner;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
 import java.io.BufferedReader;
@@ -30,7 +30,7 @@ import java.util.concurrent.TimeoutException;
 public class CopilotSubprocess {
 
     private static final Logger LOG = Logger.getLogger(CopilotSubprocess.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private final List<String> command;
     private final java.io.File workingDirectory;
@@ -195,12 +195,12 @@ public class CopilotSubprocess {
         }
         try {
             JsonNode node = MAPPER.readTree(line);
-            String type = node.path("type").asText("");
+            String type = node.path("type").asString("");
 
             switch (type) {
                 case "assistant.message" -> {
                     JsonNode data = node.path("data");
-                    String content = data.path("content").asText(null);
+                    String content = data.path("content").asString(null);
                     if (content != null) {
                         lastAssistantMessage = content;
                         String preview = content.length() > 150
@@ -214,7 +214,7 @@ public class CopilotSubprocess {
                 }
                 case "session.tool_call", "tool.call" -> {
                     JsonNode data = node.path("data");
-                    String toolName = data.path("name").asText(data.path("toolName").asText("?"));
+                    String toolName = data.path("name").asString(data.path("toolName").asString("?"));
                     LOG.tracef("  [copilot] Tool call: %s", toolName);
                     log.append(timestamp()).append(" Tool call: ").append(toolName).append("\n");
                 }
@@ -223,21 +223,21 @@ public class CopilotSubprocess {
                     // sessionId at the top level rather than under "data".
                     sawResultEvent = true;
                     resultExitCode = node.path("exitCode").asInt(0);
-                    resultSessionId = node.path("sessionId").asText(null);
+                    resultSessionId = node.path("sessionId").asString(null);
                     LOG.tracef("  [copilot] Result: exitCode=%d, sessionId=%s",
                             resultExitCode, resultSessionId);
                     log.append(timestamp()).append(" Result: exitCode=")
                             .append(resultExitCode).append("\n");
                 }
                 case "session.info" -> {
-                    String message = node.path("data").path("message").asText(null);
+                    String message = node.path("data").path("message").asString(null);
                     if (message != null) {
                         LOG.tracef("  [copilot] Info: %s", message);
                     }
                 }
                 case "assistant.usage" -> {
                     JsonNode data = node.path("data");
-                    String model = data.path("model").asText(null);
+                    String model = data.path("model").asString(null);
                     if (model != null && !model.isBlank()) {
                         streamModel = model;
                         LOG.tracef("  [copilot] Model: %s", model);

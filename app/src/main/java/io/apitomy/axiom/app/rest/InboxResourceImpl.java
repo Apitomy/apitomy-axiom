@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.agents.spi.AgentResult;
 import io.apitomy.axiom.api.InboxResource;
 import io.apitomy.axiom.api.beans.HumanContext;
@@ -46,7 +47,7 @@ import java.util.Map;
 public class InboxResourceImpl implements InboxResource {
 
     private static final Logger LOG = Logger.getLogger(InboxResourceImpl.class);
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = new JsonMapper();
 
     @Inject
     InboxResponseValidator responseValidator;
@@ -265,19 +266,19 @@ public class InboxResourceImpl implements InboxResource {
     private HumanContext parseHumanContext(String json) throws Exception {
         JsonNode node = objectMapper.readTree(json);
         HumanContext ctx = new HumanContext();
-        ctx.setTitle(node.path("title").asText(""));
+        ctx.setTitle(node.path("title").asString(""));
         if (node.has("description")) {
-            ctx.setDescription(node.get("description").asText());
+            ctx.setDescription(node.get("description").asString());
         }
         if (node.hasNonNull("body")) {
-            ctx.setBody(node.get("body").asText());
+            ctx.setBody(node.get("body").asString());
         }
         if (node.has("references") && node.get("references").isArray()) {
             List<HumanContextReference> refs = new ArrayList<>();
             for (JsonNode refNode : node.get("references")) {
                 HumanContextReference ref = new HumanContextReference();
-                ref.setLabel(refNode.path("label").asText(""));
-                ref.setUrl(refNode.path("url").asText(""));
+                ref.setLabel(refNode.path("label").asString(""));
+                ref.setUrl(refNode.path("url").asString(""));
                 refs.add(ref);
             }
             ctx.setReferences(refs);
@@ -288,8 +289,8 @@ public class InboxResourceImpl implements InboxResource {
             for (JsonNode detailNode : node.get("details")) {
                 io.apitomy.axiom.api.beans.HumanContextDetail detail =
                         new io.apitomy.axiom.api.beans.HumanContextDetail();
-                detail.setLabel(detailNode.path("label").asText(""));
-                detail.setValue(detailNode.path("value").asText(""));
+                detail.setLabel(detailNode.path("label").asString(""));
+                detail.setValue(detailNode.path("value").asString(""));
                 details.add(detail);
             }
             ctx.setDetails(details);
@@ -306,11 +307,11 @@ public class InboxResourceImpl implements InboxResource {
         if (fieldsNode.isArray()) {
             for (JsonNode fieldNode : fieldsNode) {
                 OutputSchemaField field = new OutputSchemaField();
-                field.setName(fieldNode.path("name").asText());
-                field.setType(OutputSchemaField.Type.fromValue(fieldNode.path("type").asText("text")));
-                field.setLabel(fieldNode.path("label").asText());
+                field.setName(fieldNode.path("name").asString());
+                field.setType(OutputSchemaField.Type.fromValue(fieldNode.path("type").asString("text")));
+                field.setLabel(fieldNode.path("label").asString());
                 if (fieldNode.has("description")) {
-                    field.setDescription(fieldNode.get("description").asText());
+                    field.setDescription(fieldNode.get("description").asString());
                 }
                 field.setRequired(fieldNode.path("required").asBoolean(false));
                 if (fieldNode.has("defaultValue") && !fieldNode.get("defaultValue").isNull()) {
@@ -322,8 +323,8 @@ public class InboxResourceImpl implements InboxResource {
                     List<OutputSchemaFieldOption> options = new ArrayList<>();
                     for (JsonNode optNode : fieldNode.get("options")) {
                         OutputSchemaFieldOption opt = new OutputSchemaFieldOption();
-                        opt.setLabel(optNode.path("label").asText(""));
-                        opt.setValue(optNode.path("value").asText(""));
+                        opt.setLabel(optNode.path("label").asString(""));
+                        opt.setValue(optNode.path("value").asString(""));
                         options.add(opt);
                     }
                     field.setOptions(options);

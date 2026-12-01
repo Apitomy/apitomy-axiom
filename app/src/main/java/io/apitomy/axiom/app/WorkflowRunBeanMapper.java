@@ -1,7 +1,6 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.WorkflowContent;
 import io.apitomy.axiom.api.beans.WorkflowRunAiSummary;
 import io.apitomy.axiom.api.beans.WorkflowRunSearchResults;
@@ -20,6 +19,7 @@ import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
 
 import java.math.BigInteger;
 import java.util.Date;
@@ -99,14 +99,14 @@ public class WorkflowRunBeanMapper {
             try {
                 bean.setWorkflowContent(objectMapper.readValue(
                         version.content, WorkflowContent.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 bean.setWorkflowContent(null);
             }
 
             try {
                 workflow = objectMapper.readValue(
                         version.content, Workflow.class);
-            } catch (JsonProcessingException ignored) {
+            } catch (JacksonException ignored) {
             }
 
             if (entity.currentNodeId != null && workflow != null) {
@@ -136,7 +136,7 @@ public class WorkflowRunBeanMapper {
                     .map(b -> toActiveBranchBean(b, workflowForBranches))
                     .toList());
             bean.setJoinArrivals(toJoinArrivalsBean(flowInstance.joinArrivals()));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             bean.setHistory(List.of());
             bean.setActiveBranches(List.of());
         }
@@ -463,7 +463,7 @@ public class WorkflowRunBeanMapper {
     private String toJsonString(String value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -474,7 +474,7 @@ public class WorkflowRunBeanMapper {
         }
         try {
             return objectMapper.readValue(json, type);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }

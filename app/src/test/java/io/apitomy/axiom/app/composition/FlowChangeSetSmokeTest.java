@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.flow.changeset.ChangeSetResult;
 import io.apitomy.flow.changeset.ChangeSets;
 import io.apitomy.flow.changeset.ContentRevision;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FlowChangeSetSmokeTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final String WORKFLOW = """
             {"id":"w","name":"W","nodes":[
               {"id":"s","type":"start","name":"Start","config":{},"position":{"x":0,"y":0}},
@@ -43,7 +44,7 @@ class FlowChangeSetSmokeTest {
                 """.formatted(ContentRevision.of(workflow)));
         ChangeSetResult result = ChangeSets.applyChecked(workflow, changeSet);
         ChangeSetResult.Applied applied = assertInstanceOf(ChangeSetResult.Applied.class, result);
-        assertEquals("Begin", applied.workflow().path("nodes").get(0).path("name").asText());
+        assertEquals("Begin", applied.workflow().path("nodes").get(0).path("name").asString());
     }
 
     @Test

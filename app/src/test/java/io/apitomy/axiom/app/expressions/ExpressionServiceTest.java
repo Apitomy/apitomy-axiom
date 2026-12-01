@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.expressions;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -77,31 +77,31 @@ class ExpressionServiceTest {
     void humanTaskTitleResolvesAValue() throws Exception {
         ExpressionService.Result result = expressions.evaluate("'No reply on ' += context.ref", "human-task-title",
                 null, mapper.readTree("{\"ref\":\"r-1\"}"));
-        assertEquals("No reply on r-1", result.value().asText());
+        assertEquals("No reply on r-1", result.value().asString());
     }
 
     @Test
     void eventKeySeesOnlyTheEvent() {
         String id = storeEvent();
         ExpressionService.Result result = expressions.evaluate("event.ref", "correlation-event-key", id, null);
-        assertEquals("https://github.com/o/r/issues/1", result.value().asText());
+        assertEquals("https://github.com/o/r/issues/1", result.value().asString());
         ExpressionService.Result payload = expressions.evaluate("event.payload.comment.body", "receive-event-output", id, null);
-        assertEquals("Here are the logs", payload.value().asText());
+        assertEquals("Here are the logs", payload.value().asString());
     }
 
     @Test
     void contextScopesSeeTheEventAsContextEvent() {
         String id = storeEvent();
         ExpressionService.Result result = expressions.evaluate("context.event.type", "action-input", id, null);
-        assertEquals("issue.comment.created", result.value().asText());
+        assertEquals("issue.comment.created", result.value().asString());
     }
 
     @Test
     void contextEventMatchesWhatARunGetsIncludingItsId() {
         String id = storeEvent();
-        assertEquals(id, expressions.evaluate("context.event.id", "action-input", id, null).value().asText());
+        assertEquals(id, expressions.evaluate("context.event.id", "action-input", id, null).value().asString());
         assertEquals("octo", expressions.evaluate("context.event.actor.login", "action-input", id, null)
-                .value().asText());
+                .value().asString());
     }
 
     @Test
@@ -122,21 +122,21 @@ class ExpressionServiceTest {
         assertEquals(subjectId.longValue(), expressions.evaluate("context.subject.id", "action-input", id, null)
                 .value().asLong());
         assertEquals("Existing subject", expressions.evaluate("context.subject.name", "human-task-title", id, null)
-                .value().asText());
+                .value().asString());
         // A run fills in a GitHub subject's missing repository from the event ref; evaluation shows the same.
         assertEquals("o/r", expressions.evaluate("context.subject.repository", "action-input", id, null)
-                .value().asText());
+                .value().asString());
     }
 
     @Test
     void contextSubjectIsPreviewedWhenTheEventHasNoSubjectYet() {
         String ref = "https://github.com/o/r/issues/" + UUID.randomUUID();
         String id = storeEvent(ref);
-        assertEquals(ref, expressions.evaluate("context.subject.ref", "action-input", id, null).value().asText());
+        assertEquals(ref, expressions.evaluate("context.subject.ref", "action-input", id, null).value().asString());
         assertEquals("o/r", expressions.evaluate("context.subject.repository", "action-input", id, null)
-                .value().asText());
+                .value().asString());
         assertEquals("issue", expressions.evaluate("context.subject.type", "action-input", id, null)
-                .value().asText());
+                .value().asString());
         assertTrue(expressions.evaluate("context.subject.id", "action-input", id, null).value().isNull());
         long created = QuarkusTransaction.requiringNew().call(() -> SubjectEntity.count("ref", ref));
         assertEquals(0, created, "evaluation must not create the subject");
@@ -146,7 +146,7 @@ class ExpressionServiceTest {
     void suppliedContextWinsOverTheEventDerivedValues() throws Exception {
         String id = storeEvent();
         assertEquals("mine", expressions.evaluate("context.subject.ref", "action-input", id,
-                mapper.readTree("{\"subject\": {\"ref\": \"mine\"}}")).value().asText());
+                mapper.readTree("{\"subject\": {\"ref\": \"mine\"}}")).value().asString());
     }
 
     @Test

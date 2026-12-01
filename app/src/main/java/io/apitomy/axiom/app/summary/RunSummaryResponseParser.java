@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.summary;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Extracts the {@code {headline, body}} JSON object from an agent's free-form output. */
 public final class RunSummaryResponseParser {
@@ -9,7 +10,7 @@ public final class RunSummaryResponseParser {
     /** Maximum stored headline length (matches the column). */
     public static final int MAX_HEADLINE = 200;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     /**
      * A parsed summary.
@@ -42,14 +43,14 @@ public final class RunSummaryResponseParser {
             JsonNode node = tryRead(agentOutput.substring(start, end + 1));
             if (node != null && node.isObject()) {
                 sawJsonObject = true;
-                String headline = node.path("headline").asText("").replaceAll("\\s+", " ").trim();
+                String headline = node.path("headline").asString("").replaceAll("\\s+", " ").trim();
                 if (headline.isEmpty()) {
                     continue;
                 }
                 if (headline.length() > MAX_HEADLINE) {
                     headline = headline.substring(0, MAX_HEADLINE);
                 }
-                String body = node.hasNonNull("body") ? node.get("body").asText().trim() : null;
+                String body = node.hasNonNull("body") ? node.get("body").asString().trim() : null;
                 return new ParsedSummary(headline, body == null || body.isEmpty() ? null : body);
             }
         }

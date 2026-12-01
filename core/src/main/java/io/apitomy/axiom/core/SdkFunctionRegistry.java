@@ -1,9 +1,10 @@
 package io.apitomy.axiom.core;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Set;
@@ -23,9 +24,9 @@ public final class SdkFunctionRegistry {
             if (is == null) {
                 throw new IllegalStateException("axiom-sdk-functions.json not found on classpath");
             }
-            ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = new JsonMapper();
             FUNCTIONS = mapper.readValue(is, new TypeReference<>() {});
-        } catch (IOException e) {
+        } catch (JacksonException | java.io.IOException e) {
             throw new ExceptionInInitializerError(e);
         }
 

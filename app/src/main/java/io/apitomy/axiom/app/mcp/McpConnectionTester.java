@@ -1,12 +1,13 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.agents.spi.process.BoundedProcessRunner;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -120,7 +121,7 @@ public class McpConnectionTester {
                 }
                 JsonNode result = transport.request("tools/list", params, deadline);
                 for (JsonNode tool : result.path("tools")) {
-                    tools.add(new ToolInfo(tool.path("name").asText(), textOrNull(tool, "description")));
+                    tools.add(new ToolInfo(tool.path("name").asString(), textOrNull(tool, "description")));
                 }
                 cursor = textOrNull(result, "nextCursor");
                 if (cursor == null || cursor.isEmpty()) {
@@ -158,7 +159,7 @@ public class McpConnectionTester {
 
     private static String textOrNull(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : null;
+        return value.isString() ? value.asString() : null;
     }
 
     private static String message(Throwable e) {
@@ -217,7 +218,7 @@ public class McpConnectionTester {
             msg.set("params", params);
             JsonNode response = exchange(msg, id, deadline);
             if (response.has("error")) {
-                throw new McpException(method + " failed: " + response.path("error").path("message").asText(
+                throw new McpException(method + " failed: " + response.path("error").path("message").asString(
                         response.path("error").toString()));
             }
             return response.path("result");
@@ -252,7 +253,7 @@ public class McpConnectionTester {
         ObjectNode replyTo(JsonNode serverRequest) {
             ObjectNode reply = objectMapper.createObjectNode().put("jsonrpc", "2.0");
             reply.set("id", serverRequest.get("id"));
-            if ("ping".equals(serverRequest.path("method").asText())) {
+            if ("ping".equals(serverRequest.path("method").asString())) {
                 reply.putObject("result");
             } else {
                 reply.putObject("error").put("code", -32601).put("message", "Method not supported");
@@ -299,11 +300,11 @@ public class McpConnectionTester {
                     }
                     try {
                         incoming.add(objectMapper.readTree(line));
-                    } catch (IOException e) {
+                    } catch (JacksonException e) {
                         appendLog(line);
                     }
                 }
-            } catch (IOException e) {
+            } catch (JacksonException | IOException e) {
                 // process ended
             }
         }

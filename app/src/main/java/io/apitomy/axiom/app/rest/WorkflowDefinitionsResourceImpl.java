@@ -1,7 +1,6 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.WorkflowResource;
 import io.apitomy.axiom.api.beans.Content;
 import io.apitomy.axiom.api.beans.NewScheduleTrigger;
@@ -40,6 +39,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
 
 import java.io.InputStream;
 import java.math.BigInteger;
@@ -419,7 +419,7 @@ public class WorkflowDefinitionsResourceImpl implements WorkflowResource {
         if (entity.content != null) {
             try {
                 bean.setContent(objectMapper.readValue(entity.content, Content.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 bean.setContent(null);
             }
         }
@@ -440,7 +440,7 @@ public class WorkflowDefinitionsResourceImpl implements WorkflowResource {
         if (entity.content != null) {
             try {
                 bean.setContent(objectMapper.readValue(entity.content, Content.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 bean.setContent(null);
             }
         }

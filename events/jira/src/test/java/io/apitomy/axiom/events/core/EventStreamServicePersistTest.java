@@ -1,11 +1,12 @@
 package io.apitomy.axiom.events.core;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.events.jira.v2.JiraEventNormalizerV2;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,15 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class EventStreamServicePersistTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @Test
     void serializationFailure_throwsInsteadOfReportingDuplicate() {
         EventStreamService service = new EventStreamService();
         service.objectMapper = new ObjectMapper() {
             @Override
-            public String writeValueAsString(Object value) throws JsonProcessingException {
-                throw new JsonProcessingException("boom") { };
+            public String writeValueAsString(Object value) {
+                throw new JacksonException("boom") { };
             }
         };
 

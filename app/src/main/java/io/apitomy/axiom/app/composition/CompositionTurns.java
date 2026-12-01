@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigProblem;
 import io.apitomy.axiom.core.entities.CompositionEntity;
@@ -245,7 +245,7 @@ public class CompositionTurns {
                     "The composition has no workflow yet; create one with upsert_item type workflow");
         }
         String workingRevision = ContentRevision.of(turn.working);
-        if (!workingRevision.equals(changeSet.path("baseRevision").asText(null))) {
+        if (!workingRevision.equals(changeSet.path("baseRevision").asString(null))) {
             return new ChangeSetOutcome(false, null, List.of(), new ChangeSetError("stale", null,
                     "Base revision is not the current working revision " + workingRevision + "; call get_composition"));
         }

@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class OpenCodeEventNormalizerTest {
     private static final String TOOL_CALLS = "1.18.33-tool-calls.jsonl";
     private static final String TOOL_ERROR = "1.18.33-tool-error.jsonl";
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
     private OpenCodeEventNormalizer normalizer;
 
     @BeforeEach
@@ -39,7 +40,7 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("turn_complete", out.get(0).type());
-        assertEquals("s1", out.get(0).data().path("sessionId").asText());
+        assertEquals("s1", out.get(0).data().path("sessionId").asString());
         assertEquals(0, out.get(0).data().path("costUsd").asDouble(), 0.0001);
         assertEquals(0, out.get(0).data().path("inputTokens").asLong());
         assertEquals(0, out.get(0).data().path("outputTokens").asLong());
@@ -59,7 +60,7 @@ class OpenCodeEventNormalizerTest {
         assertEquals("permission_request", out.get(0).type());
         JsonNode always = out.get(0).data().path("alwaysPatterns");
         assertEquals(1, always.size());
-        assertEquals("echo *", always.get(0).asText());
+        assertEquals("echo *", always.get(0).asString());
     }
 
     @Test
@@ -87,8 +88,8 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("permission_request", out.get(0).type());
-        assertEquals("per_1", out.get(0).data().path("requestId").asText());
-        assertEquals("bash", out.get(0).data().path("toolName").asText());
+        assertEquals("per_1", out.get(0).data().path("requestId").asString());
+        assertEquals("bash", out.get(0).data().path("toolName").asString());
         assertTrue(out.get(0).data().path("subagentToolUseId").isMissingNode());
     }
 
@@ -115,11 +116,11 @@ class OpenCodeEventNormalizerTest {
         List<SseEvent> progress = normalizer.normalizeChild("message", tool, "grandchild-1");
         assertEquals(1, progress.size());
         assertEquals("subagent_progress", progress.get(0).type());
-        assertEquals("task-call-1", progress.get(0).data().path("toolUseId").asText());
+        assertEquals("task-call-1", progress.get(0).data().path("toolUseId").asString());
         List<SseEvent> out = normalizer.normalizeChild("message", permission, "grandchild-1");
         assertEquals(1, out.size());
         assertEquals("permission_request", out.get(0).type());
-        assertEquals("task-call-1", out.get(0).data().path("subagentToolUseId").asText());
+        assertEquals("task-call-1", out.get(0).data().path("subagentToolUseId").asString());
     }
 
     private static final String QUESTION_ASKED = """
@@ -136,17 +137,17 @@ class OpenCodeEventNormalizerTest {
         List<SseEvent> out = normalizer.normalize("message", mapper.readTree(QUESTION_ASKED.formatted("s1")));
 
         assertEquals(List.of("tool_use", "permission_request"), out.stream().map(SseEvent::type).toList());
-        assertEquals("AskUserQuestion", out.get(0).data().path("name").asText());
-        assertEquals("call_q", out.get(0).data().path("id").asText());
+        assertEquals("AskUserQuestion", out.get(0).data().path("name").asString());
+        assertEquals("call_q", out.get(0).data().path("id").asString());
         JsonNode data = out.get(1).data();
-        assertEquals("que_1", data.path("requestId").asText());
-        assertEquals("AskUserQuestion", data.path("permission").asText());
-        assertEquals("AskUserQuestion", data.path("toolName").asText());
-        assertEquals("call_q", data.path("toolUseId").asText());
+        assertEquals("que_1", data.path("requestId").asString());
+        assertEquals("AskUserQuestion", data.path("permission").asString());
+        assertEquals("AskUserQuestion", data.path("toolName").asString());
+        assertEquals("call_q", data.path("toolUseId").asString());
         JsonNode questions = data.path("toolInput").path("questions");
         assertEquals(2, questions.size());
-        assertEquals("What schedule?", questions.get(0).path("question").asText());
-        assertEquals("Weekly", questions.get(0).path("options").get(0).path("label").asText());
+        assertEquals("What schedule?", questions.get(0).path("question").asString());
+        assertEquals("Weekly", questions.get(0).path("options").get(0).path("label").asString());
         assertFalse(questions.get(0).path("multiSelect").asBoolean());
         assertTrue(questions.get(1).path("multiSelect").asBoolean());
     }
@@ -159,7 +160,7 @@ class OpenCodeEventNormalizerTest {
                 """));
         List<SseEvent> asked = normalizer.normalize("message", mapper.readTree(QUESTION_ASKED.formatted("s1")));
 
-        assertEquals("AskUserQuestion", part.get(0).data().path("name").asText());
+        assertEquals("AskUserQuestion", part.get(0).data().path("name").asString());
         assertEquals(List.of("permission_request"), asked.stream().map(SseEvent::type).toList());
     }
 
@@ -182,7 +183,7 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("permission_request", out.get(0).type());
-        assertEquals("AskUserQuestion", out.get(0).data().path("toolName").asText());
+        assertEquals("AskUserQuestion", out.get(0).data().path("toolName").asString());
         assertEquals(2, out.get(0).data().path("toolInput").path("questions").size());
     }
 
@@ -213,8 +214,8 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("session_error", out.get(0).type());
-        assertEquals("ProviderRetry", out.get(0).data().path("name").asText());
-        String message = out.get(0).data().path("message").asText();
+        assertEquals("ProviderRetry", out.get(0).data().path("name").asString());
+        String message = out.get(0).data().path("message").asString();
         assertTrue(message.contains("attempt 2"), message);
         assertTrue(message.contains("rate limited"), message);
     }
@@ -250,7 +251,7 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("turn_complete", out.get(0).type());
-        assertEquals("s1", out.get(0).data().path("sessionId").asText());
+        assertEquals("s1", out.get(0).data().path("sessionId").asString());
         assertEquals(0, out.get(0).data().path("costUsd").asDouble(), 0.0001);
         assertEquals(0, out.get(0).data().path("inputTokens").asLong());
         assertEquals(0, out.get(0).data().path("outputTokens").asLong());
@@ -267,12 +268,12 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("session_error", out.get(0).type());
-        assertEquals("Model not found", out.get(0).data().path("message").asText());
-        assertEquals("UnknownError", out.get(0).data().path("name").asText());
+        assertEquals("Model not found", out.get(0).data().path("message").asString());
+        assertEquals("UnknownError", out.get(0).data().path("name").asString());
     }
 
     private List<SseEvent> normalize(JsonNode event) {
-        return normalizer.normalize(event.path("type").asText(), event);
+        return normalizer.normalize(event.path("type").asString(), event);
     }
 
     @Test
@@ -290,9 +291,9 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("tool_use", out.get(0).type());
-        assertEquals("toolu_01AaGr1CuwaqRudKSw25JKcY", out.get(0).data().path("id").asText());
-        assertEquals("read", out.get(0).data().path("name").asText());
-        assertEquals("/tmp/opencode/cap/hello.txt", out.get(0).data().path("input").path("filePath").asText());
+        assertEquals("toolu_01AaGr1CuwaqRudKSw25JKcY", out.get(0).data().path("id").asString());
+        assertEquals("read", out.get(0).data().path("name").asString());
+        assertEquals("/tmp/opencode/cap/hello.txt", out.get(0).data().path("input").path("filePath").asString());
     }
 
     @Test
@@ -317,9 +318,9 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("tool_result", out.get(0).type());
-        assertEquals("toolu_01LG86GQEhToDrjJWeL12dQw", out.get(0).data().path("toolUseId").asText());
-        assertEquals("captured\n", out.get(0).data().path("stdout").asText());
-        assertEquals("", out.get(0).data().path("stderr").asText());
+        assertEquals("toolu_01LG86GQEhToDrjJWeL12dQw", out.get(0).data().path("toolUseId").asString());
+        assertEquals("captured\n", out.get(0).data().path("stdout").asString());
+        assertEquals("", out.get(0).data().path("stderr").asString());
         assertFalse(out.get(0).data().path("interrupted").asBoolean(true));
         assertTrue(out.get(0).data().has("isError"));
         assertFalse(out.get(0).data().path("isError").asBoolean(true));
@@ -334,10 +335,10 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("tool_result", out.get(0).type());
-        assertEquals("toolu_01KZ1mRba9RZWy5Q6b4QAEv2", out.get(0).data().path("toolUseId").asText());
-        assertEquals("", out.get(0).data().path("stdout").asText());
+        assertEquals("toolu_01KZ1mRba9RZWy5Q6b4QAEv2", out.get(0).data().path("toolUseId").asString());
+        assertEquals("", out.get(0).data().path("stdout").asString());
         assertEquals("File not found: /tmp/opencode/cap/does-not-exist.txt",
-                out.get(0).data().path("stderr").asText());
+                out.get(0).data().path("stderr").asString());
         assertTrue(out.get(0).data().path("isError").asBoolean(false));
     }
 
@@ -348,7 +349,7 @@ class OpenCodeEventNormalizerTest {
         List<SseEvent> out = normalize(first(events, toolPart("read", "completed")));
 
         assertEquals(List.of("tool_use", "tool_result"), out.stream().map(SseEvent::type).toList());
-        assertEquals(out.get(0).data().path("id").asText(), out.get(1).data().path("toolUseId").asText());
+        assertEquals(out.get(0).data().path("id").asString(), out.get(1).data().path("toolUseId").asString());
     }
 
     @Test
@@ -366,7 +367,7 @@ class OpenCodeEventNormalizerTest {
     void lateTextPartAfterIdleIsNotReEmitted() throws Exception {
         List<JsonNode> events = OpenCodeEventFixtures.load(TOOL_CALLS);
         JsonNode done = first(events, partOfType("text")
-                .and(event -> "DONE".equals(event.path("properties").path("part").path("text").asText())));
+                .and(event -> "DONE".equals(event.path("properties").path("part").path("text").asString())));
         assertEquals(1, normalize(done).size());
         normalize(idleEvent());
 
@@ -384,9 +385,9 @@ class OpenCodeEventNormalizerTest {
         List<SseEvent> out = normalize(payload);
 
         assertEquals(List.of("tool_use", "tool_result"), out.stream().map(SseEvent::type).toList());
-        assertEquals("prt_x", out.get(0).data().path("id").asText());
-        assertEquals("prt_x", out.get(1).data().path("toolUseId").asText());
-        assertEquals("ok", out.get(1).data().path("stdout").asText());
+        assertEquals("prt_x", out.get(0).data().path("id").asString());
+        assertEquals("prt_x", out.get(1).data().path("toolUseId").asString());
+        assertEquals("ok", out.get(1).data().path("stdout").asString());
     }
 
     private JsonNode idleEvent() throws Exception {
@@ -410,18 +411,18 @@ class OpenCodeEventNormalizerTest {
     void textPartEmitsAssistantTextOnlyForNonBlankNewText() {
         List<JsonNode> events = OpenCodeEventFixtures.load(TOOL_CALLS);
         Predicate<JsonNode> assistantText = partOfType("text")
-                .and(event -> !event.path("properties").path("part").path("text").asText().startsWith("Use the"));
+                .and(event -> !event.path("properties").path("part").path("text").asString().startsWith("Use the"));
 
         List<SseEvent> out = events.stream()
                 .filter(assistantText)
                 .flatMap(event -> normalize(event).stream())
                 .toList();
         List<SseEvent> repeated = normalize(first(events, assistantText
-                .and(event -> "DONE".equals(event.path("properties").path("part").path("text").asText()))));
+                .and(event -> "DONE".equals(event.path("properties").path("part").path("text").asString()))));
 
         assertEquals(1, out.size());
         assertEquals("assistant_text", out.get(0).type());
-        assertEquals("DONE", out.get(0).data().path("text").asText());
+        assertEquals("DONE", out.get(0).data().path("text").asString());
         assertTrue(repeated.isEmpty());
     }
 
@@ -431,7 +432,7 @@ class OpenCodeEventNormalizerTest {
 
         assertTrue(normalize(first(events, partOfType("step-start"))).isEmpty());
         assertTrue(normalize(first(events, partOfType("step-finish"))).isEmpty());
-        assertTrue(normalize(first(events, event -> "message.part.delta".equals(event.path("type").asText())))
+        assertTrue(normalize(first(events, event -> "message.part.delta".equals(event.path("type").asString())))
                 .isEmpty());
     }
 
@@ -441,9 +442,9 @@ class OpenCodeEventNormalizerTest {
             OpenCodeEventNormalizer fresh = new OpenCodeEventNormalizer();
             List<String> unhandled = OpenCodeEventFixtures.load(fixture).stream()
                     .filter(OpenCodeEventFixtures::isSessionScoped)
-                    .flatMap(event -> fresh.normalize(event.path("type").asText(), event).stream())
+                    .flatMap(event -> fresh.normalize(event.path("type").asString(), event).stream())
                     .filter(event -> "unhandled_event".equals(event.type()))
-                    .map(event -> event.data().path("rawType").asText())
+                    .map(event -> event.data().path("rawType").asString())
                     .toList();
 
             assertEquals(List.of(), unhandled, fixture);
@@ -460,8 +461,8 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("unhandled_event", out.get(0).type());
-        assertEquals("session.brand.new", out.get(0).data().path("rawType").asText());
-        assertEquals(payload.toString(), out.get(0).data().path("raw").asText());
+        assertEquals("session.brand.new", out.get(0).data().path("rawType").asString());
+        assertEquals(payload.toString(), out.get(0).data().path("raw").asString());
     }
 
     @Test
@@ -475,11 +476,11 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("unhandled_event", out.get(0).type());
-        assertEquals("message.part.updated:hologram", out.get(0).data().path("rawType").asText());
+        assertEquals("message.part.updated:hologram", out.get(0).data().path("rawType").asString());
     }
 
     private static final java.util.function.Predicate<JsonNode> PERMISSION_ASKED =
-            event -> "permission.asked".equals(event.path("type").asText());
+            event -> "permission.asked".equals(event.path("type").asString());
 
     @Test
     void permissionAskedUsesIdAndToolFromPrecedingToolPart() {
@@ -491,10 +492,10 @@ class OpenCodeEventNormalizerTest {
         assertEquals(1, out.size());
         SseEvent event = out.get(0);
         assertEquals("permission_request", event.type());
-        assertEquals("per_0eeeec345001lu7adnxbwsnqB7", event.data().path("requestId").asText());
-        assertEquals("bash", event.data().path("toolName").asText());
-        assertEquals("echo captured", event.data().path("toolInput").path("command").asText());
-        assertEquals("toolu_01LG86GQEhToDrjJWeL12dQw", event.data().path("toolUseId").asText());
+        assertEquals("per_0eeeec345001lu7adnxbwsnqB7", event.data().path("requestId").asString());
+        assertEquals("bash", event.data().path("toolName").asString());
+        assertEquals("echo captured", event.data().path("toolInput").path("command").asString());
+        assertEquals("toolu_01LG86GQEhToDrjJWeL12dQw", event.data().path("toolUseId").asString());
     }
 
     @Test
@@ -505,9 +506,9 @@ class OpenCodeEventNormalizerTest {
         assertEquals(List.of("tool_use", "permission_request"), out.stream().map(SseEvent::type).toList());
         SseEvent event = out.get(1);
 
-        assertEquals("per_0eeeec345001lu7adnxbwsnqB7", event.data().path("requestId").asText());
-        assertEquals("bash", event.data().path("toolName").asText());
-        assertEquals("echo captured", event.data().path("toolInput").path("command").asText());
+        assertEquals("per_0eeeec345001lu7adnxbwsnqB7", event.data().path("requestId").asString());
+        assertEquals("bash", event.data().path("toolName").asString());
+        assertEquals("echo captured", event.data().path("toolInput").path("command").asString());
     }
 
     @Test
@@ -524,9 +525,9 @@ class OpenCodeEventNormalizerTest {
                  "tool":{"messageID":"m1","callID":"c1"}}}
                 """)).get(0);
 
-        assertEquals("write", event.data().path("toolName").asText());
-        assertEquals("/w/tools/x.json", event.data().path("toolInput").path("filePath").asText());
-        assertEquals("c1", event.data().path("toolUseId").asText());
+        assertEquals("write", event.data().path("toolName").asString());
+        assertEquals("/w/tools/x.json", event.data().path("toolInput").path("filePath").asString());
+        assertEquals("c1", event.data().path("toolUseId").asString());
     }
 
     @Test
@@ -542,8 +543,8 @@ class OpenCodeEventNormalizerTest {
                  "metadata":{"filepath":"/w/other.json"},"tool":{"messageID":"m1","callID":"c1"}}}
                 """)).get(0);
 
-        assertEquals("edit", event.data().path("toolName").asText());
-        assertEquals("/w/other.json", event.data().path("toolInput").path("filepath").asText());
+        assertEquals("edit", event.data().path("toolName").asString());
+        assertEquals("/w/other.json", event.data().path("toolInput").path("filepath").asString());
     }
 
     @Test
@@ -554,10 +555,10 @@ class OpenCodeEventNormalizerTest {
                 """)).get(1);
 
         assertEquals("permission_request", event.type());
-        assertEquals("per_2", event.data().path("requestId").asText());
-        assertEquals("bash", event.data().path("toolName").asText());
-        assertEquals("ls", event.data().path("toolInput").path("command").asText());
-        assertEquals("c9", event.data().path("toolUseId").asText());
+        assertEquals("per_2", event.data().path("requestId").asString());
+        assertEquals("bash", event.data().path("toolName").asString());
+        assertEquals("ls", event.data().path("toolInput").path("command").asString());
+        assertEquals("c9", event.data().path("toolUseId").asString());
     }
 
     @Test
@@ -565,7 +566,7 @@ class OpenCodeEventNormalizerTest {
         List<JsonNode> events = OpenCodeEventFixtures.load(TOOL_CALLS);
 
         assertTrue(normalize(first(events,
-                event -> "permission.replied".equals(event.path("type").asText()))).isEmpty());
+                event -> "permission.replied".equals(event.path("type").asString()))).isEmpty());
     }
 
     @Test
@@ -580,13 +581,13 @@ class OpenCodeEventNormalizerTest {
                 """));
         assertEquals(2, permission.size());
         assertEquals("tool_use", permission.get(0).type());
-        assertEquals("toolu_X", permission.get(0).data().path("id").asText());
-        assertEquals("glob", permission.get(0).data().path("name").asText());
-        assertEquals("*.txt", permission.get(0).data().path("input").path("pattern").asText());
+        assertEquals("toolu_X", permission.get(0).data().path("id").asString());
+        assertEquals("glob", permission.get(0).data().path("name").asString());
+        assertEquals("*.txt", permission.get(0).data().path("input").path("pattern").asString());
         assertEquals("permission_request", permission.get(1).type());
-        assertEquals("toolu_X", permission.get(1).data().path("toolUseId").asText());
-        assertEquals("glob", permission.get(1).data().path("toolName").asText());
-        assertEquals("per_Y", permission.get(1).data().path("requestId").asText());
+        assertEquals("toolu_X", permission.get(1).data().path("toolUseId").asString());
+        assertEquals("glob", permission.get(1).data().path("toolName").asString());
+        assertEquals("per_Y", permission.get(1).data().path("requestId").asString());
 
         List<SseEvent> running = normalizer.normalize("message",
                 globPart("running", "{\"pattern\":\"*.txt\"}", ""));
@@ -596,7 +597,7 @@ class OpenCodeEventNormalizerTest {
                 globPart("completed", "{\"pattern\":\"*.txt\"}", ",\"output\":\"a.txt\""));
         assertEquals(1, completed.size());
         assertEquals("tool_result", completed.get(0).type());
-        assertEquals("toolu_X", completed.get(0).data().path("toolUseId").asText());
+        assertEquals("toolu_X", completed.get(0).data().path("toolUseId").asString());
     }
 
     @Test
@@ -609,13 +610,13 @@ class OpenCodeEventNormalizerTest {
                  "tool":{"messageID":"m1","callID":"toolu_X"}}}
                 """));
         assertEquals(List.of("tool_use", "permission_request"), first.stream().map(SseEvent::type).toList());
-        assertEquals("glob", first.get(0).data().path("name").asText());
+        assertEquals("glob", first.get(0).data().path("name").asString());
         JsonNode p1 = first.get(1).data();
-        assertEquals("glob", p1.path("toolName").asText());
-        assertEquals("glob", p1.path("permission").asText());
-        assertEquals("**/*.java", p1.path("patterns").path(0).asText());
+        assertEquals("glob", p1.path("toolName").asString());
+        assertEquals("glob", p1.path("permission").asString());
+        assertEquals("**/*.java", p1.path("patterns").path(0).asString());
         assertEquals(1, p1.path("patterns").size());
-        assertEquals("toolu_X", p1.path("toolUseId").asText());
+        assertEquals("toolu_X", p1.path("toolUseId").asString());
 
         assertTrue(normalizer.normalize("message",
                 globPart("running", "{\"pattern\":\"**/*.java\",\"path\":\"/home/u/other\"}", "")).isEmpty());
@@ -629,17 +630,17 @@ class OpenCodeEventNormalizerTest {
         assertEquals(1, second.size());
         JsonNode p2 = second.get(0).data();
         assertEquals("permission_request", second.get(0).type());
-        assertEquals("P2", p2.path("requestId").asText());
-        assertEquals("external_directory", p2.path("toolName").asText());
-        assertEquals("external_directory", p2.path("permission").asText());
-        assertEquals("toolu_X", p2.path("toolUseId").asText());
-        assertEquals("/home/u/other/*", p2.path("toolInput").path("patterns").path(0).asText());
-        assertEquals("/home/u/other", p2.path("toolInput").path("filepath").asText());
+        assertEquals("P2", p2.path("requestId").asString());
+        assertEquals("external_directory", p2.path("toolName").asString());
+        assertEquals("external_directory", p2.path("permission").asString());
+        assertEquals("toolu_X", p2.path("toolUseId").asString());
+        assertEquals("/home/u/other/*", p2.path("toolInput").path("patterns").path(0).asString());
+        assertEquals("/home/u/other", p2.path("toolInput").path("filepath").asString());
 
         List<SseEvent> completed = normalizer.normalize("message",
                 globPart("completed", "{\"pattern\":\"**/*.java\"}", ",\"output\":\"a.java\""));
         assertEquals(List.of("tool_result"), completed.stream().map(SseEvent::type).toList());
-        assertEquals("toolu_X", completed.get(0).data().path("toolUseId").asText());
+        assertEquals("toolu_X", completed.get(0).data().path("toolUseId").asString());
     }
 
     @Test
@@ -649,8 +650,8 @@ class OpenCodeEventNormalizerTest {
                  "permission":"external_directory","patterns":["/x/*"],"tool":{"messageID":"m1","callID":"c5"}}}
                 """));
         assertEquals(List.of("tool_use", "permission_request"), out.stream().map(SseEvent::type).toList());
-        assertEquals("external_directory", out.get(0).data().path("name").asText());
-        assertEquals("c5", out.get(1).data().path("toolUseId").asText());
+        assertEquals("external_directory", out.get(0).data().path("name").asString());
+        assertEquals("c5", out.get(1).data().path("toolUseId").asString());
     }
 
     @Test
@@ -660,9 +661,9 @@ class OpenCodeEventNormalizerTest {
                  "pattern":"ls","metadata":{"command":"ls"},"callID":"c9"}}
                 """)).get(1);
 
-        assertEquals("bash", event.data().path("permission").asText());
+        assertEquals("bash", event.data().path("permission").asString());
         assertEquals(1, event.data().path("patterns").size());
-        assertEquals("ls", event.data().path("patterns").path(0).asText());
+        assertEquals("ls", event.data().path("patterns").path(0).asString());
     }
 
     private JsonNode globPart(String status, String input, String extra) throws Exception {
@@ -675,7 +676,7 @@ class OpenCodeEventNormalizerTest {
     private SseEvent replayUntilTurnComplete(OpenCodeEventNormalizer target, List<JsonNode> events) {
         SseEvent turnComplete = null;
         for (JsonNode event : events) {
-            for (SseEvent out : target.normalize(event.path("type").asText(), event)) {
+            for (SseEvent out : target.normalize(event.path("type").asString(), event)) {
                 if ("turn_complete".equals(out.type())) {
                     turnComplete = out;
                 }
@@ -718,7 +719,7 @@ class OpenCodeEventNormalizerTest {
         List<JsonNode> events = OpenCodeEventFixtures.load(TOOL_CALLS);
 
         assertTrue(events.stream()
-                .filter(event -> "message.updated".equals(event.path("type").asText()))
+                .filter(event -> "message.updated".equals(event.path("type").asString()))
                 .allMatch(event -> normalize(event).isEmpty()));
     }
 
@@ -727,8 +728,8 @@ class OpenCodeEventNormalizerTest {
         List<JsonNode> events = OpenCodeEventFixtures.load(TOOL_CALLS);
         replayUntilTurnComplete(normalizer, events);
         JsonNode lateUpdate = OpenCodeEventFixtures.first(events,
-                event -> "message.updated".equals(event.path("type").asText())
-                        && "assistant".equals(event.path("properties").path("info").path("role").asText())
+                event -> "message.updated".equals(event.path("type").asString())
+                        && "assistant".equals(event.path("properties").path("info").path("role").asString())
                         && event.path("properties").path("info").path("cost").asDouble() > 0);
         normalize(lateUpdate);
 
@@ -759,18 +760,18 @@ class OpenCodeEventNormalizerTest {
         assertEquals(1, todos.size());
         JsonNode items = todos.get(0).data().path("todos");
         assertEquals(3, items.size());
-        assertEquals("plan", items.get(0).path("content").asText());
-        assertEquals("completed", items.get(0).path("status").asText());
-        assertEquals("high", items.get(0).path("priority").asText());
-        assertEquals("build", items.get(1).path("content").asText());
-        assertEquals("pending", items.get(1).path("status").asText());
+        assertEquals("plan", items.get(0).path("content").asString());
+        assertEquals("completed", items.get(0).path("status").asString());
+        assertEquals("high", items.get(0).path("priority").asString());
+        assertEquals("build", items.get(1).path("content").asString());
+        assertEquals("pending", items.get(1).path("status").asString());
     }
 
     @Test
     void todowriteToolPartDoesNotEmitTodos() {
         List<JsonNode> events = OpenCodeEventFixtures.load(TODOS);
         List<JsonNode> toolParts = events.stream().filter(partOfType("tool")
-                .and(event -> "todowrite".equals(event.path("properties").path("part").path("tool").asText())))
+                .and(event -> "todowrite".equals(event.path("properties").path("part").path("tool").asString())))
                 .toList();
         assertFalse(toolParts.isEmpty());
 
@@ -788,7 +789,7 @@ class OpenCodeEventNormalizerTest {
 
         assertTrue(out.stream().noneMatch(e -> "unhandled_event".equals(e.type())),
                 () -> out.stream().filter(e -> "unhandled_event".equals(e.type()))
-                        .map(e -> e.data().path("rawType").asText()).toList().toString());
+                        .map(e -> e.data().path("rawType").asString()).toList().toString());
     }
 
     @Test
@@ -809,12 +810,12 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, first.size());
         assertEquals("thinking", first.get(0).type());
-        assertEquals("p1", first.get(0).data().path("id").asText());
+        assertEquals("p1", first.get(0).data().path("id").asString());
         assertFalse(first.get(0).data().has("text"));
         assertEquals(1, second.size());
         assertEquals("thinking", second.get(0).type());
-        assertEquals("p1", second.get(0).data().path("id").asText());
-        assertEquals("Reasoning about X", second.get(0).data().path("text").asText());
+        assertEquals("p1", second.get(0).data().path("id").asString());
+        assertEquals("Reasoning about X", second.get(0).data().path("text").asString());
         assertTrue(third.isEmpty());
     }
 
@@ -829,8 +830,8 @@ class OpenCodeEventNormalizerTest {
         List<SseEvent> out = normalize(finished);
 
         assertEquals(1, out.size());
-        assertEquals("p2", out.get(0).data().path("id").asText());
-        assertEquals("Done thinking", out.get(0).data().path("text").asText());
+        assertEquals("p2", out.get(0).data().path("id").asString());
+        assertEquals("Done thinking", out.get(0).data().path("text").asString());
         assertTrue(normalize(finished).isEmpty());
     }
 
@@ -844,7 +845,7 @@ class OpenCodeEventNormalizerTest {
 
         assertEquals(1, out.size());
         assertEquals("thinking", out.get(0).type());
-        assertFalse(out.get(0).data().path("id").asText().isEmpty());
+        assertFalse(out.get(0).data().path("id").asString().isEmpty());
         assertFalse(out.get(0).data().has("text"));
     }
 }

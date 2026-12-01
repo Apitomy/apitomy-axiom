@@ -1,7 +1,7 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.core.events.model.payloads.IssueCommentDeletedPayload;
@@ -303,7 +303,7 @@ class JiraEventNormalizerV2FixtureTest {
         assertChange(byId(events, "APICURIO-137-93654267-0"), "resolution", "Done", null);
         assertEquals(EventType.ISSUE_REOPENED, byId(events, "APICURIO-137-93654267-1").type());
         assertEquals("Major", byId(events, "APICURIO-137-93654157").sourceData().path("priority")
-                .path("name").asText());
+                .path("name").asString());
     }
 
     @Test
@@ -314,7 +314,7 @@ class JiraEventNormalizerV2FixtureTest {
         assertChange(byId(events, "IPT-1001-2002"), "duedate", null, "2026-10-30 00:00:00.0");
         assertChange(byId(events, "IPT-1001-2003"), "Story Points", null, "5");
         assertEquals("5", byId(events, "IPT-1001-2003").sourceData().path("extraFields")
-                .path("Story Points").asText());
+                .path("Story Points").asString());
         assertChange(byId(events, "IPT-1001-2004-0"), "resolution", null, "Done");
         assertEquals(EventType.ISSUE_CLOSED, byId(events, "IPT-1001-2004-1").type());
     }
@@ -335,7 +335,7 @@ class JiraEventNormalizerV2FixtureTest {
                 new JiraNormalizationContext(CATEGORIES, extra));
         assertChange(byId(events, "IPT-1001-2003"), "Story Points", null, "5");
         assertEquals("5", byId(events, "IPT-1001-2003").sourceData().path("extraFields")
-                .path("story points").asText());
+                .path("story points").asString());
     }
 
     @Test

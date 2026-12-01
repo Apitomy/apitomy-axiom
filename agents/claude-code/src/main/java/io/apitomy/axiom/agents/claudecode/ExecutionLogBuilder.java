@@ -1,5 +1,7 @@
 package io.apitomy.axiom.agents.claudecode;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -238,8 +240,8 @@ public class ExecutionLogBuilder {
     private String prettyPrintJson(String json) {
         if (json == null || json.isBlank()) return json;
         try {
-            com.fasterxml.jackson.databind.ObjectMapper mapper =
-                    new com.fasterxml.jackson.databind.ObjectMapper();
+            tools.jackson.databind.ObjectMapper mapper =
+                    new JsonMapper();
             Object parsed = mapper.readValue(json, Object.class);
             return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(parsed);
         } catch (Exception e) {

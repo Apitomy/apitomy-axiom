@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NodeRunnerTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @TempDir
     Path tempDir;
@@ -93,7 +94,7 @@ class NodeRunnerTest {
                         + "}\n", "{}");
         assertEquals(0, out.exitCode(), out.stderr());
         assertEquals("a b", MAPPER.readTree(ScriptExecutionService.extractScriptOutput(out.stdout()))
-                .get("out").asText());
+                .get("out").asString());
         assertFalse(Files.exists(marker));
     }
 
@@ -147,9 +148,9 @@ class NodeRunnerTest {
                 "export async function run(inputs, ctx) { return { wd: ctx.workDir, cwd: process.cwd() }; }\n",
                 "{}", workDir);
         assertEquals(0, out.exitCode(), out.stderr());
-        com.fasterxml.jackson.databind.JsonNode result =
+        tools.jackson.databind.JsonNode result =
                 MAPPER.readTree(ScriptExecutionService.extractScriptOutput(out.stdout()));
-        assertEquals(workDir.toString(), result.get("wd").asText());
-        assertEquals(workDir.toString(), result.get("cwd").asText());
+        assertEquals(workDir.toString(), result.get("wd").asString());
+        assertEquals(workDir.toString(), result.get("cwd").asString());
     }
 }

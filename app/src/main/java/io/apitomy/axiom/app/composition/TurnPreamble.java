@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.CompositionEntity;
 import io.apitomy.axiom.core.entities.CompositionItemEntity;
@@ -10,6 +10,7 @@ import io.apitomy.axiom.core.entities.CompositionRevisionEntity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import java.util.List;
 @ApplicationScoped
 public class TurnPreamble {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @Inject
     CompositionService service;
@@ -95,7 +96,7 @@ public class TurnPreamble {
     private static JsonNode parse(String content) {
         try {
             return MAPPER.readTree(content);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Stored revision content is not valid JSON", e);
         }
     }

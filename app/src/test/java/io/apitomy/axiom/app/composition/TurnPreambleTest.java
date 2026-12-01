@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.CompositionEntity;
 import io.apitomy.axiom.core.entities.CompositionItemEntity;
@@ -73,7 +73,7 @@ class TurnPreambleTest {
         });
         Thread.sleep(5);
         ObjectNode aiContent = (ObjectNode) service.contentOf(workflow);
-        ObjectNode added = ((com.fasterxml.jackson.databind.node.ArrayNode) aiContent.path("nodes"))
+        ObjectNode added = ((tools.jackson.databind.node.ArrayNode) aiContent.path("nodes"))
                 .addObject();
         added.setAll((ObjectNode) aiContent.path("nodes").get(0).deepCopy());
         added.put("id", "ai-node-1");

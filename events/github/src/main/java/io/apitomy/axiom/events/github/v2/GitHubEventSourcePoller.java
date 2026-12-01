@@ -1,7 +1,7 @@
 package io.apitomy.axiom.events.github.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.EventSourcePollLogEntity;
 import io.apitomy.axiom.core.entities.EventSourceEntity;
 import io.apitomy.axiom.core.entities.SecretEntity;
@@ -98,7 +98,7 @@ GitHubEventSourcePoller {
             }
             repositories = new java.util.ArrayList<>();
             for (JsonNode repo : reposNode) {
-                repositories.add(repo.asText());
+                repositories.add(repo.asString());
             }
         } catch (Exception e) {
             LOG.warnf(e, "Failed to parse configuration for event source %s", eventSource.id);
@@ -246,7 +246,7 @@ GitHubEventSourcePoller {
 
         List<String> pageIds = new ArrayList<>();
         for (JsonNode event : events) {
-            String id = event.path("id").asText(null);
+            String id = event.path("id").asString(null);
             if (id != null) pageIds.add(id);
         }
         Set<String> alreadyStored = eventStreamService.existingSourceEventIds(eventSourceId, pageIds);
@@ -257,7 +257,7 @@ GitHubEventSourcePoller {
         // Events API returns newest first; process in reverse for chronological order
         for (int i = events.size() - 1; i >= 0; i--) {
             JsonNode event = events.get(i);
-            String eventId = event.path("id").asText(null);
+            String eventId = event.path("id").asString(null);
             if (eventId != null && alreadyStored.contains(eventId)) continue;
 
             try {

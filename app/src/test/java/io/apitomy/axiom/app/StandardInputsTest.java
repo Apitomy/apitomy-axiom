@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.flow.model.Workflow;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Unit tests for the standard workflow inputs registry. */
 class StandardInputsTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private static Workflow workflow(String startInputsJson) throws Exception {
         return MAPPER.readValue("""
@@ -72,7 +73,7 @@ class StandardInputsTest {
         e.timestamp = Instant.parse("2026-10-15T00:00:00Z");
         e.payload = "{\"a\": 1}";
         ObjectNode node = StandardInputs.eventValue(e, MAPPER);
-        assertEquals("issue.created", node.path("type").asText());
+        assertEquals("issue.created", node.path("type").asString());
         assertEquals(1, node.path("payload").path("a").asInt());
         assertFalse(node.has("actor"));
     }

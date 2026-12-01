@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.EventProcessingLedgerEntity;
 import io.apitomy.axiom.core.entities.EventSubscriptionEntity;
 import io.apitomy.axiom.core.entities.RoutingOutcomeEntity;
@@ -89,7 +89,7 @@ class EventManualRunTest {
         assertEquals(eventRef(eventId), subject.ref);
         assertEquals(java.util.List.of("team:a", "trigger:manual"), run.labels);
         JsonNode context = objectMapper.readTree(run.instanceState).path("context");
-        assertEquals(eventId.toString(), context.path("event").path("id").asText());
+        assertEquals(eventId.toString(), context.path("event").path("id").asString());
         assertEquals(0L, QuarkusTransaction.requiringNew().call(() ->
                 EventProcessingLedgerEntity.count("eventId", eventId)));
 
@@ -134,7 +134,7 @@ class EventManualRunTest {
         WorkflowRunEntity rerun = QuarkusTransaction.requiringNew().call(() ->
                 WorkflowRunEntity.<WorkflowRunEntity>findById((long) rerunId));
         JsonNode context = objectMapper.readTree(rerun.instanceState).path("context");
-        assertEquals(eventId.toString(), context.path("event").path("id").asText());
+        assertEquals(eventId.toString(), context.path("event").path("id").asString());
     }
 
     @Test

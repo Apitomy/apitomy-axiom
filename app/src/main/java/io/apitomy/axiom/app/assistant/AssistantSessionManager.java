@@ -5,9 +5,9 @@ import io.apitomy.axiom.app.mcp.McpServerDefinition;
 import io.apitomy.axiom.app.mcp.McpServerResolver;
 
 import io.apitomy.axiom.core.config.AxiomHome;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.agents.spi.Agent;
 import io.apitomy.axiom.agents.spi.AgentRegistry;
 import io.apitomy.axiom.app.ImportExportService;
@@ -587,7 +587,7 @@ public class AssistantSessionManager {
         String[] reportedModel = {null};
         return event -> {
             if ("session_init".equals(event.type())) {
-                String model = event.data() != null ? event.data().path("model").asText("") : "";
+                String model = event.data() != null ? event.data().path("model").asString("") : "";
                 if (!model.isBlank()) {
                     reportedModel[0] = model;
                 }

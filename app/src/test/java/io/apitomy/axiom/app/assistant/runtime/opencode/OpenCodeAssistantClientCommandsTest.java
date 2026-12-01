@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -71,10 +72,10 @@ class OpenCodeAssistantClientCommandsTest {
             OpenCodeAssistantClient client = new OpenCodeAssistantClient(baseUrl(server));
             client.runCommand("s", "review", "main", "github-copilot/gpt-5.4");
 
-            JsonNode json = new ObjectMapper().readTree(body.get());
-            assertEquals("review", json.path("command").asText());
-            assertEquals("main", json.path("arguments").asText());
-            assertEquals("github-copilot/gpt-5.4", json.path("model").asText());
+            JsonNode json = new JsonMapper().readTree(body.get());
+            assertEquals("review", json.path("command").asString());
+            assertEquals("main", json.path("arguments").asString());
+            assertEquals("github-copilot/gpt-5.4", json.path("model").asString());
         } finally {
             server.stop(0);
         }
@@ -88,9 +89,9 @@ class OpenCodeAssistantClientCommandsTest {
             OpenCodeAssistantClient client = new OpenCodeAssistantClient(baseUrl(server));
             client.runCommand("s", "init", "", null);
 
-            JsonNode json = new ObjectMapper().readTree(body.get());
-            assertEquals("init", json.path("command").asText());
-            assertEquals("", json.path("arguments").asText("missing"));
+            JsonNode json = new JsonMapper().readTree(body.get());
+            assertEquals("init", json.path("command").asString());
+            assertEquals("", json.path("arguments").asString("missing"));
             assertFalse(json.has("model"));
         } finally {
             server.stop(0);
