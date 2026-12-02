@@ -75,7 +75,7 @@ public class AssistantItemValidator {
         JsonNode item;
         try {
             item = objectMapper.readTree(Files.readString(file));
-        } catch (JacksonException e) {
+        } catch (JacksonException | java.io.IOException e) {
             errors.add("Invalid JSON: " + e.getMessage());
             return new ValidationResult(errors, warnings);
         }

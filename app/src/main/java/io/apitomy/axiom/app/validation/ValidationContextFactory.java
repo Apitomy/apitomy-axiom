@@ -294,7 +294,7 @@ public class ValidationContextFactory {
                 }
                 files.add(new DirectoryFile(basename, content));
             });
-        } catch (JacksonException e) {
+        } catch (java.io.IOException e) {
             LOG.warnf("Failed to list %s: %s", dir, e.getMessage());
         }
         return files;

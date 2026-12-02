@@ -132,7 +132,7 @@ public class SessionTemplateService {
                 SessionTemplate template = parseTemplateJson(node, true);
                 builtInTemplates.put(template.templateId(), template);
                 LOG.infof("Loaded built-in template: %s", template.templateId());
-            } catch (JacksonException e) {
+            } catch (JacksonException | java.io.IOException e) {
                 LOG.errorf(e, "Failed to load built-in template: %s", fileName);
             }
         }

@@ -183,8 +183,10 @@ public class McpCatalogService {
                 entries.add(entry);
             }
             return List.copyOf(entries);
-        } catch (JacksonException e) {
+        } catch (java.io.IOException e) {
             throw new UncheckedIOException("Failed to load the curated MCP catalog", e);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Failed to load the curated MCP catalog", e);
         }
     }
 

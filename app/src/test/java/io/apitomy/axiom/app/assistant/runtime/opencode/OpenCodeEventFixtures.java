@@ -40,7 +40,7 @@ final class OpenCodeEventFixtures {
                 }
             }
             return events;
-        } catch (JacksonException | IOException e) {
+        } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }

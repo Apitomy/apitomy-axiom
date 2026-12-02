@@ -187,6 +187,8 @@ public class AssistantResourceImpl implements AssistantResource {
                         .name("error")
                         .data("{\"message\":\"Session not found\"}")
                         .build());
+            } catch (java.io.IOException e) {
+                // Client disconnected; nothing further to do.
             }
             return;
         }

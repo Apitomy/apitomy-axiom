@@ -267,7 +267,7 @@ public class ImportExportService {
     }
 
     private JsonNode withoutExistingItems(JsonNode pack, List<String> skipped) {
-        ObjectNode copy = pack.deepCopy();
+        ObjectNode copy = (ObjectNode) pack.deepCopy();
         for (String[] c : CONFLICT_SECTIONS) {
             JsonNode items = copy.path(c[0]);
             if (!items.isArray()) {

@@ -7,6 +7,8 @@ import com.networknt.schema.Error;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import com.networknt.schema.path.NodePath;
+import com.networknt.schema.path.PathType;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.quarkus.runtime.Startup;
@@ -113,8 +115,18 @@ public class EventSchemaRegistry {
         return schema.validate(eventJson).stream().map(EventSchemaRegistry::format).sorted().toList();
     }
 
+    /**
+     * Formats a validation error as {@code <path>: <message>}, keeping the {@code $.a.b[0]} path style
+     * produced by json-schema-validator 1.x so error strings remain stable for API clients.
+     */
     private static String format(Error error) {
-        return error.getInstanceLocation() + ": " + error.getMessage();
+        NodePath source = error.getInstanceLocation();
+        NodePath legacy = new NodePath(PathType.LEGACY);
+        for (int i = 0; i < source.getNameCount(); i++) {
+            Object element = source.getElement(i);
+            legacy = element instanceof Integer index ? legacy.append(index) : legacy.append(String.valueOf(element));
+        }
+        return legacy + ": " + error.getMessage();
     }
 
     private static ObjectNode assemble(ObjectNode envelope, JsonNode defs, ObjectNode payload, String type) {

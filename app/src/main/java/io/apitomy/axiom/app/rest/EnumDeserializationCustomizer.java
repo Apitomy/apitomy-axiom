@@ -2,13 +2,11 @@ package io.apitomy.axiom.app.rest;
 
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.deser.DeserializationProblemHandler;
 import tools.jackson.databind.exc.InvalidFormatException;
-import io.quarkus.jackson.ObjectMapperCustomizer;
+import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 import jakarta.inject.Singleton;
-
-import java.io.IOException;
 
 /**
  * Normalizes generated-enum deserialization failures so they can be reported with an
@@ -24,19 +22,19 @@ import java.io.IOException;
  * {@link InvalidFormatExceptionMapper} to produce an explanatory response.</p>
  */
 @Singleton
-public class EnumDeserializationCustomizer implements ObjectMapperCustomizer {
+public class EnumDeserializationCustomizer implements JsonMapperBuilderCustomizer {
 
     /**
      * Registers the enum-normalizing {@link DeserializationProblemHandler} on the mapper.
      *
-     * @param objectMapper the application {@link ObjectMapper} being configured
+     * @param builder the application {@link JsonMapper} builder being configured
      */
     @Override
-    public void customize(ObjectMapper objectMapper) {
-        objectMapper.addHandler(new DeserializationProblemHandler() {
+    public void customize(JsonMapper.Builder builder) {
+        builder.addHandler(new DeserializationProblemHandler() {
             @Override
             public Object handleInstantiationProblem(DeserializationContext ctxt, Class<?> instClass,
-                    Object argument, Throwable t) throws IOException {
+                    Object argument, Throwable t) {
                 if (instClass != null && instClass.isEnum() && t instanceof IllegalArgumentException) {
                     JsonParser parser = ctxt.getParser();
                     throw InvalidFormatException.from(parser,
