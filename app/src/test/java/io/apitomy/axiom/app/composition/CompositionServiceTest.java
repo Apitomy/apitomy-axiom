@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.CompositionEntity;
@@ -178,7 +178,7 @@ class CompositionServiceTest {
                 service.currentBaseRevision(ConfigItemType.ACTION_TYPE, actionType.baseItemId));
         assertFalse(CompositionService.isChanged(actionType));
         JsonNode workflowContent = service.contentOf(items.get(0));
-        assertEquals("cst-seed-at", workflowContent.path("nodes").get(0).path("config").path("actionType").asText());
+        assertEquals("cst-seed-at", workflowContent.path("nodes").get(0).path("config").path("actionType").asString());
     }
 
     @Test
@@ -196,7 +196,7 @@ class CompositionServiceTest {
                 () -> service.save(composition.id, tool.id, second, base, CompositionService.AUTHOR_AI, "t1"));
         assertEquals(CompositionItems.revisionOf(first), stale.currentRevision());
         assertEquals("user edit",
-                service.contentOf(service.item(composition.id, tool.id)).path("description").asText());
+                service.contentOf(service.item(composition.id, tool.id)).path("description").asString());
     }
 
     @Test

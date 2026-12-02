@@ -1,6 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
 import io.apitomy.axiom.core.entities.ActionTypeField;
 import io.apitomy.axiom.core.entities.ActivityLogEntity;
@@ -23,6 +24,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -210,8 +212,7 @@ public class ScriptExecutionService {
     }
 
     /** Parser that rejects trailing content, so a candidate must run to the end of stdout. */
-    private static final ObjectMapper STRICT_JSON = new ObjectMapper()
-            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper STRICT_JSON = new JsonMapper();
 
     /**
      * Separately captured result of a script process.
@@ -330,7 +331,7 @@ public class ScriptExecutionService {
                 if (STRICT_JSON.readTree(candidate).isObject()) {
                     return candidate;
                 }
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 // not a complete object from here; try an earlier line
             }
             if (start == 0) {

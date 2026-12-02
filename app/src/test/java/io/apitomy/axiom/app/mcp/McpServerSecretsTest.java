@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.McpConfigGenerator;
 import io.apitomy.axiom.core.entities.McpServerEntity;
 import io.apitomy.axiom.core.entities.SecretEntity;
@@ -45,7 +46,7 @@ class McpServerSecretsTest {
     @Inject
     McpConfigGenerator generator;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @BeforeEach
     void createSecret() {
@@ -105,7 +106,7 @@ class McpServerSecretsTest {
         Path file = QuarkusTransaction.requiringNew().call(() ->
                 generator.generateMcpConfig(9301L, Map.of(), List.of("mcp__mst-task__x")));
         JsonNode node = mapper.readTree(Files.readString(file)).get("mcpServers").get("mst-task");
-        assertEquals("s3cr3t", node.get("env").get("TOKEN").asText());
+        assertEquals("s3cr3t", node.get("env").get("TOKEN").asString());
         assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(file));
     }
 

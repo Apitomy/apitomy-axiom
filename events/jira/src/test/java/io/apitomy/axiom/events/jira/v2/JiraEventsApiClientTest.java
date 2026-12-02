@@ -1,9 +1,10 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.apitomy.axiom.events.core.ApiResult;
@@ -31,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class JiraEventsApiClientTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private HttpServer server;
     private String baseUrl;
@@ -75,16 +76,16 @@ class JiraEventsApiClientTest {
         ApiResult first = client.fetchIssuesPage(baseUrl, List.of("P"),
                 Instant.parse("2026-10-01T10:00:00Z"), "a:b", null, List.of());
         assertTrue(first.success());
-        assertEquals("tok2", first.data().path("nextPageToken").asText());
+        assertEquals("tok2", first.data().path("nextPageToken").asString());
 
         ApiResult second = client.fetchIssuesPage(baseUrl, List.of("P"),
                 Instant.parse("2026-10-01T10:00:00Z"), "a:b", "tok2", List.of());
         assertTrue(second.success());
-        assertEquals("P-2", second.data().path("issues").get(0).path("key").asText());
+        assertEquals("P-2", second.data().path("issues").get(0).path("key").asString());
 
         assertFalse(searchBodies.get(0).has("nextPageToken"));
-        assertEquals("tok2", searchBodies.get(1).path("nextPageToken").asText());
-        assertTrue(searchBodies.get(0).path("jql").asText().contains("ORDER BY updated ASC"));
+        assertEquals("tok2", searchBodies.get(1).path("nextPageToken").asString());
+        assertTrue(searchBodies.get(0).path("jql").asString().contains("ORDER BY updated ASC"));
     }
 
     @Test
@@ -94,7 +95,7 @@ class JiraEventsApiClientTest {
 
         client.fetchIssuesPage(baseUrl, List.of("P"), since, "a:b", null, List.of());
 
-        String jql = searchBodies.get(0).path("jql").asText();
+        String jql = searchBodies.get(0).path("jql").asString();
         assertTrue(jql.contains("updated >= " + expected), jql);
     }
 
@@ -111,8 +112,8 @@ class JiraEventsApiClientTest {
 
         assertTrue(result.success());
         assertEquals(250, result.data().size());
-        assertEquals("0", result.data().get(0).path("id").asText());
-        assertEquals("249", result.data().get(249).path("id").asText());
+        assertEquals("0", result.data().get(0).path("id").asString());
+        assertEquals("249", result.data().get(249).path("id").asString());
         assertEquals(3, changelogQueries.size());
     }
 
@@ -121,7 +122,7 @@ class JiraEventsApiClientTest {
         client.fetchIssuesPage(baseUrl, List.of("P", "Q_2"), Instant.parse("2026-10-01T10:00:00Z"), "a:b",
                 null, List.of());
 
-        String jql = searchBodies.get(0).path("jql").asText();
+        String jql = searchBodies.get(0).path("jql").asString();
         assertTrue(jql.startsWith("project in (\"P\", \"Q_2\") AND updated >= "), jql);
     }
 
@@ -137,13 +138,13 @@ class JiraEventsApiClientTest {
                 List.of("customfield_10028"));
 
         List<String> fields = new ArrayList<>();
-        searchBodies.get(0).path("fields").forEach(f -> fields.add(f.asText()));
+        searchBodies.get(0).path("fields").forEach(f -> fields.add(f.asString()));
         for (String required : List.of("project", "resolutiondate", "status", "duedate", "priority",
                 "resolution", "fixVersions", "components", "assignee", "labels", "comment",
                 "customfield_10028")) {
             assertTrue(fields.contains(required), required + " missing from " + fields);
         }
-        assertEquals("changelog", searchBodies.get(0).path("expand").asText());
+        assertEquals("changelog", searchBodies.get(0).path("expand").asString());
     }
 
     @Test
@@ -151,7 +152,7 @@ class JiraEventsApiClientTest {
         ApiResult result = client.fetchStatuses(baseUrl, "a:b");
 
         assertTrue(result.success());
-        assertEquals("done", result.data().get(0).path("statusCategory").path("key").asText());
+        assertEquals("done", result.data().get(0).path("statusCategory").path("key").asString());
     }
 
     @Test
@@ -159,7 +160,7 @@ class JiraEventsApiClientTest {
         ApiResult result = client.fetchFields(baseUrl, "a:b");
 
         assertTrue(result.success());
-        assertEquals("customfield_10028", result.data().get(0).path("id").asText());
+        assertEquals("customfield_10028", result.data().get(0).path("id").asString());
     }
 
     @Test
@@ -168,7 +169,7 @@ class JiraEventsApiClientTest {
 
         assertTrue(result.success());
         assertEquals(250, result.data().size());
-        assertEquals("249", result.data().get(249).path("id").asText());
+        assertEquals("249", result.data().get(249).path("id").asString());
         assertEquals(3, commentQueries.size());
         assertTrue(commentQueries.get(0).contains("orderBy=created"), commentQueries.get(0));
     }
@@ -176,7 +177,7 @@ class JiraEventsApiClientTest {
     private void handleSearch(HttpExchange exchange) throws IOException {
         JsonNode body = MAPPER.readTree(exchange.getRequestBody());
         searchBodies.add(body);
-        String token = body.path("nextPageToken").asText("");
+        String token = body.path("nextPageToken").asString("");
         respond(exchange, 200, searchResponses.getOrDefault(token, "{\"issues\":[],\"isLast\":true}"));
     }
 

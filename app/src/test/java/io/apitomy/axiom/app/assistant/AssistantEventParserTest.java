@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,8 +35,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("session_init", event.type());
-        assertEquals("sess-123", event.data().path("sessionId").asText());
-        assertEquals("sonnet", event.data().path("model").asText());
+        assertEquals("sess-123", event.data().path("sessionId").asString());
+        assertEquals("sonnet", event.data().path("model").asString());
     }
 
     @Test
@@ -59,7 +59,7 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("assistant_text", events.get(0).type());
-        assertEquals("Hello, I can help.", events.get(0).data().path("text").asText());
+        assertEquals("Hello, I can help.", events.get(0).data().path("text").asString());
     }
 
     @Test
@@ -71,8 +71,8 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("tool_use", events.get(0).type());
-        assertEquals("Write", events.get(0).data().path("name").asText());
-        assertEquals("tu-1", events.get(0).data().path("id").asText());
+        assertEquals("Write", events.get(0).data().path("name").asString());
+        assertEquals("tu-1", events.get(0).data().path("id").asString());
     }
 
     @Test
@@ -118,8 +118,8 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("tool_result", events.get(0).type());
-        assertEquals("tu-1", events.get(0).data().path("toolUseId").asText());
-        assertEquals("file written", events.get(0).data().path("stdout").asText());
+        assertEquals("tu-1", events.get(0).data().path("toolUseId").asString());
+        assertEquals("file written", events.get(0).data().path("stdout").asString());
     }
 
     @Test
@@ -143,9 +143,9 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("tool_result", events.get(0).type());
-        assertEquals("tu_1", events.get(0).data().path("toolUseId").asText());
+        assertEquals("tu_1", events.get(0).data().path("toolUseId").asString());
         assertTrue(events.get(0).data().path("isError").asBoolean(false));
-        assertTrue(events.get(0).data().path("stderr").asText().contains("File does not exist"));
+        assertTrue(events.get(0).data().path("stderr").asString().contains("File does not exist"));
     }
 
     @Test
@@ -183,8 +183,8 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("permission_request", events.get(0).type());
-        assertEquals("perm-1", events.get(0).data().path("requestId").asText());
-        assertEquals("Bash", events.get(0).data().path("toolName").asText());
+        assertEquals("perm-1", events.get(0).data().path("requestId").asString());
+        assertEquals("Bash", events.get(0).data().path("toolName").asString());
     }
 
     @Test
@@ -199,8 +199,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("permission_request", event.type());
-        assertEquals("perm-3", event.data().path("requestId").asText());
-        assertEquals("tu-agent-1", event.data().path("subagentToolUseId").asText());
+        assertEquals("perm-3", event.data().path("requestId").asString());
+        assertEquals("tu-agent-1", event.data().path("subagentToolUseId").asString());
     }
 
     @Test
@@ -235,8 +235,8 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("permission_request", events.get(0).type());
-        assertEquals("perm-2", events.get(0).data().path("requestId").asText());
-        assertEquals("Write", events.get(0).data().path("toolName").asText());
+        assertEquals("perm-2", events.get(0).data().path("requestId").asString());
+        assertEquals("Write", events.get(0).data().path("toolName").asString());
     }
 
     @Test
@@ -252,8 +252,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("permission_request", event.type());
-        assertEquals("perm-5", event.data().path("requestId").asText());
-        assertEquals("tu-agent-2", event.data().path("subagentToolUseId").asText());
+        assertEquals("perm-5", event.data().path("requestId").asString());
+        assertEquals("tu-agent-2", event.data().path("subagentToolUseId").asString());
     }
 
     @Test
@@ -302,8 +302,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("tool_progress", event.type());
-        assertEquals("tu-42", event.data().path("toolUseId").asText());
-        assertEquals("Bash", event.data().path("toolName").asText());
+        assertEquals("tu-42", event.data().path("toolUseId").asString());
+        assertEquals("Bash", event.data().path("toolName").asString());
         assertEquals(5, event.data().path("elapsedSeconds").asInt());
     }
 
@@ -330,10 +330,10 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("subagent_started", event.type());
-        assertEquals("tu-agent-1", event.data().path("toolUseId").asText());
-        assertEquals("task-1", event.data().path("taskId").asText());
-        assertEquals("Explore codebase", event.data().path("description").asText());
-        assertEquals("Explore", event.data().path("subagentType").asText());
+        assertEquals("tu-agent-1", event.data().path("toolUseId").asString());
+        assertEquals("task-1", event.data().path("taskId").asString());
+        assertEquals("Explore codebase", event.data().path("description").asString());
+        assertEquals("Explore", event.data().path("subagentType").asString());
     }
 
     @Test
@@ -348,9 +348,9 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("background_task_started", event.type());
-        assertEquals("tu-bash-1", event.data().path("toolUseId").asText());
-        assertEquals("task-2", event.data().path("taskId").asText());
-        assertEquals("Run build.sh", event.data().path("description").asText());
+        assertEquals("tu-bash-1", event.data().path("toolUseId").asString());
+        assertEquals("task-2", event.data().path("taskId").asString());
+        assertEquals("Run build.sh", event.data().path("description").asString());
     }
 
     @Test
@@ -364,8 +364,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("background_task_started", event.type());
-        assertEquals("tu-bash-2", event.data().path("toolUseId").asText());
-        assertEquals("Start dev server", event.data().path("description").asText());
+        assertEquals("tu-bash-2", event.data().path("toolUseId").asString());
+        assertEquals("Start dev server", event.data().path("description").asString());
     }
 
     @Test
@@ -381,9 +381,9 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("subagent_progress", event.type());
-        assertEquals("tu-agent-1", event.data().path("toolUseId").asText());
-        assertEquals("Reading src/Main.java", event.data().path("description").asText());
-        assertEquals("Read", event.data().path("lastToolName").asText());
+        assertEquals("tu-agent-1", event.data().path("toolUseId").asString());
+        assertEquals("Reading src/Main.java", event.data().path("description").asString());
+        assertEquals("Read", event.data().path("lastToolName").asString());
         assertEquals(5, event.data().path("toolCount").asInt());
         assertEquals(8000, event.data().path("durationMs").asLong());
     }
@@ -399,8 +399,8 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("subagent_status", event.type());
-        assertEquals("task-1", event.data().path("taskId").asText());
-        assertEquals("completed", event.data().path("status").asText());
+        assertEquals("task-1", event.data().path("taskId").asString());
+        assertEquals("completed", event.data().path("status").asString());
     }
 
     @Test
@@ -424,9 +424,9 @@ class AssistantEventParserTest {
         assertEquals(1, events.size());
         SseEvent event = events.get(0);
         assertEquals("subagent_completed", event.type());
-        assertEquals("tu-agent-1", event.data().path("toolUseId").asText());
-        assertEquals("completed", event.data().path("status").asText());
-        assertEquals("Found 5 relevant files.", event.data().path("summary").asText());
+        assertEquals("tu-agent-1", event.data().path("toolUseId").asString());
+        assertEquals("completed", event.data().path("status").asString());
+        assertEquals("Found 5 relevant files.", event.data().path("summary").asString());
     }
 
     // ── Subagent event suppression ────────────────────────────────────
@@ -484,9 +484,9 @@ class AssistantEventParserTest {
         List<SseEvent> events = parser.parse(line);
         assertEquals(1, events.size());
         assertEquals("unhandled_event", events.get(0).type());
-        assertEquals("something_else", events.get(0).data().path("rawType").asText());
+        assertEquals("something_else", events.get(0).data().path("rawType").asString());
 
-        String raw = events.get(0).data().path("raw").asText();
+        String raw = events.get(0).data().path("raw").asString();
         assertFalse(raw.isEmpty(), "raw field should contain the full JSON payload");
         assertTrue(raw.contains("\"type\":\"something_else\""),
                 "raw field should contain the original event type");
@@ -548,13 +548,13 @@ class AssistantEventParserTest {
         List<SseEvent> events = parser.parse(line);
 
         assertEquals(List.of("tool_use", "todos"), events.stream().map(SseEvent::type).toList());
-        assertEquals("TodoWrite", events.get(0).data().path("name").asText());
+        assertEquals("TodoWrite", events.get(0).data().path("name").asString());
         JsonNode todos = events.get(1).data().path("todos");
         assertEquals(events.get(0).data().path("input").path("todos"), todos);
         assertEquals(2, todos.size());
-        assertEquals("Implement", todos.get(1).path("content").asText());
-        assertEquals("in_progress", todos.get(1).path("status").asText());
-        assertEquals("Implementing", todos.get(1).path("activeForm").asText());
+        assertEquals("Implement", todos.get(1).path("content").asString());
+        assertEquals("in_progress", todos.get(1).path("status").asString());
+        assertEquals("Implementing", todos.get(1).path("activeForm").asString());
     }
 
     @Test
@@ -566,7 +566,7 @@ class AssistantEventParserTest {
 
         assertEquals(1, events.size());
         assertEquals("thinking", events.get(0).type());
-        assertEquals("Let me check the file.", events.get(0).data().path("text").asText());
+        assertEquals("Let me check the file.", events.get(0).data().path("text").asString());
         assertFalse(events.get(0).data().has("id"));
     }
 

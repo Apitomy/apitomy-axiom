@@ -1,8 +1,8 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.entities.EventSourcePollLogEntity;
 import io.apitomy.axiom.core.entities.EventSourceEntity;
 import io.apitomy.axiom.core.entities.SecretEntity;
@@ -153,14 +153,14 @@ public class JiraEventSourcePoller {
             }
             projects = new ArrayList<>();
             for (JsonNode p : projectsNode) {
-                projects.add(p.asText());
+                projects.add(p.asString());
             }
             extraFieldNames = new ArrayList<>();
             JsonNode extraFieldsNode = config.path("extraFields");
             if (extraFieldsNode.isArray()) {
                 for (JsonNode field : extraFieldsNode) {
-                    if (field.isTextual() && !field.asText().isBlank()) {
-                        extraFieldNames.add(field.asText().trim());
+                    if (field.isString() && !field.asString().isBlank()) {
+                        extraFieldNames.add(field.asString().trim());
                     }
                 }
             }
@@ -328,12 +328,12 @@ public class JiraEventSourcePoller {
                         JsonNode completeIssue = withFullChangelog(baseUrl, issue, credentials);
                         if (completeIssue == null) {
                             return new WindowResult(false, null, issuesProcessed, totalIngested,
-                                    "Failed to fetch changelog for " + issue.path("key").asText());
+                                    "Failed to fetch changelog for " + issue.path("key").asString());
                         }
                         JsonNode withComments = withAllComments(baseUrl, completeIssue, credentials);
                         if (withComments == null) {
                             return new WindowResult(false, null, issuesProcessed, totalIngested,
-                                    "Failed to fetch comments for " + issue.path("key").asText());
+                                    "Failed to fetch comments for " + issue.path("key").asString());
                         }
                         List<NormalizedEvent> events = normalizer.normalizeIssue(
                                 withComments, normalizeSince, eventSourceId, baseUrl, context);
@@ -345,7 +345,7 @@ public class JiraEventSourcePoller {
                             }
                         }
                     } catch (RuntimeException e) {
-                        LOG.warnf(e, "Failed to ingest Jira issue %s", issue.path("key").asText());
+                        LOG.warnf(e, "Failed to ingest Jira issue %s", issue.path("key").asString());
                         return new WindowResult(false, null, issuesProcessed, totalIngested,
                                 "Ingestion failed: " + e.getMessage());
                     }
@@ -354,7 +354,7 @@ public class JiraEventSourcePoller {
             }
 
             JsonNode tokenNode = page.data().path("nextPageToken");
-            nextPageToken = tokenNode.isTextual() && !tokenNode.asText().isBlank() ? tokenNode.asText() : null;
+            nextPageToken = tokenNode.isString() && !tokenNode.asString().isBlank() ? tokenNode.asString() : null;
             boolean isLast = page.data().path("isLast").asBoolean(false);
             if (nextPageToken == null && !isLast && page.data().has("isLast")) {
                 LOG.warnf("Jira search for event source %s returned isLast=false without a "
@@ -388,10 +388,10 @@ public class JiraEventSourcePoller {
         if (total <= embedded) {
             return issue;
         }
-        ApiResult full = apiClient.fetchFullChangelog(baseUrl, issue.path("key").asText(), credentials);
+        ApiResult full = apiClient.fetchFullChangelog(baseUrl, issue.path("key").asString(), credentials);
         if (full != null && !full.success() && (full.statusCode() == 404 || full.statusCode() == 403)) {
             LOG.warnf("Changelog fetch for Jira issue %s returned %d; using the embedded changelog",
-                    issue.path("key").asText(), full.statusCode());
+                    issue.path("key").asString(), full.statusCode());
             return issue;
         }
         if (full == null || !full.success()) {
@@ -422,7 +422,7 @@ public class JiraEventSourcePoller {
         if (total <= count) {
             return issue;
         }
-        String key = issue.path("key").asText();
+        String key = issue.path("key").asString();
         ApiResult all = apiClient.fetchIssueComments(baseUrl, key, credentials);
         if (all != null && !all.success() && (all.statusCode() == 404 || all.statusCode() == 403)) {
             LOG.warnf("Comment fetch for Jira issue %s returned %d; using the embedded comments",
@@ -521,10 +521,10 @@ public class JiraEventSourcePoller {
      */
     String resolveEmail(JsonNode config) {
         JsonNode emailNode = config.path("email");
-        if (!emailNode.isTextual() || emailNode.asText().isBlank()) {
+        if (!emailNode.isString() || emailNode.asString().isBlank()) {
             return null;
         }
-        String resolved = environmentResolver.resolveValue(emailNode.asText().trim());
+        String resolved = environmentResolver.resolveValue(emailNode.asString().trim());
         return resolved == null || resolved.isBlank() ? null : resolved.trim();
     }
 

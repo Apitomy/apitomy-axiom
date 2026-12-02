@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
+import tools.jackson.core.JacksonException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -43,7 +43,7 @@ public final class WorkflowEventMapper {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> actor = objectMapper.readValue(event.actor, Map.class);
                 map.put("actor", actor);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 map.put("actor", Map.of());
             }
         }
@@ -62,7 +62,7 @@ public final class WorkflowEventMapper {
             @SuppressWarnings("unchecked")
             Map<String, Object> parsed = objectMapper.readValue(payload, Map.class);
             return parsed;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Map.of();
         }
     }

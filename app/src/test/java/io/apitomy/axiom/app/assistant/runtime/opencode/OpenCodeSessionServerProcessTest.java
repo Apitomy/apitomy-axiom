@@ -2,8 +2,9 @@ package io.apitomy.axiom.app.assistant.runtime.opencode;
 
 import io.apitomy.axiom.app.mcp.McpServerDefinition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.agents.opencode.OpenCodeServerManager;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
@@ -137,7 +138,7 @@ class OpenCodeSessionServerProcessTest {
 
             assertEquals(200, response.statusCode(), response.body());
 
-            String directory = new ObjectMapper().readTree(response.body()).path("directory").asText();
+            String directory = new JsonMapper().readTree(response.body()).path("directory").asString();
             assertEquals(workDir.toRealPath().toString(), Path.of(directory).toRealPath().toString());
         } finally {
             process.stop();
@@ -159,10 +160,10 @@ class OpenCodeSessionServerProcessTest {
                     authorized(process, "/config"),
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(200, response.statusCode(), response.body());
-            JsonNode permission = new ObjectMapper().readTree(response.body()).path("permission");
-            assertEquals("ask", permission.path("*").asText(), response.body());
-            assertEquals("allow", permission.path("read").asText(), response.body());
-            assertEquals("allow", permission.path("bash").path("ls *").asText(), response.body());
+            JsonNode permission = new JsonMapper().readTree(response.body()).path("permission");
+            assertEquals("ask", permission.path("*").asString(), response.body());
+            assertEquals("allow", permission.path("read").asString(), response.body());
+            assertEquals("allow", permission.path("bash").path("ls *").asString(), response.body());
         } finally {
             process.stop();
         }

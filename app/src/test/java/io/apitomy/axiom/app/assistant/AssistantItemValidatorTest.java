@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.validation.ConfigItemValidationService;
 import io.apitomy.axiom.core.filters.SubscriptionFilterEvaluator;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,8 +28,7 @@ class AssistantItemValidatorTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        ObjectMapper mapper = new ObjectMapper()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectMapper mapper = new JsonMapper();
         ConfigItemValidationService service = new ConfigItemValidationService();
         inject(service, "objectMapper", mapper);
         inject(service, "filterEvaluator", new SubscriptionFilterEvaluator());

@@ -1,12 +1,14 @@
 package io.apitomy.axiom.app.assistant.runtime;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.AssistantSession;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -31,7 +33,7 @@ import java.util.function.Consumer;
 public final class ClaudeInteractiveSessionDriver implements InteractiveSessionDriver {
 
     private static final Logger LOG = Logger.getLogger(ClaudeInteractiveSessionDriver.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final String RAW_EVENTS_FILE = "raw-events.jsonl";
 
     private final Path workingDirectory;
@@ -157,7 +159,7 @@ public final class ClaudeInteractiveSessionDriver implements InteractiveSessionD
         request.putObject("request").put("subtype", "interrupt");
         try {
             writeLine(request.toString());
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             LOG.warnf(e, "Failed to send interrupt to Claude runtime");
             ObjectNode data = MAPPER.createObjectNode();
             data.put("name", "InterruptFailed");

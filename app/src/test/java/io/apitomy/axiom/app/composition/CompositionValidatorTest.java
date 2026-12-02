@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.TestFixtures;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigProblem;
@@ -98,7 +99,7 @@ class CompositionValidatorTest {
         CompositionItemEntity item = service.addBlank(compositionId, ConfigItemType.SUBSCRIPTION, name);
         ObjectNode content = (ObjectNode) service.contentOf(item);
         content.put("filterExpression", "event.type == 'pr.created'");
-        content.set("routing", new ObjectMapper().readTree(routingJson));
+        content.set("routing", new JsonMapper().readTree(routingJson));
         if (withEnabled) {
             content.put("enabled", true);
         }

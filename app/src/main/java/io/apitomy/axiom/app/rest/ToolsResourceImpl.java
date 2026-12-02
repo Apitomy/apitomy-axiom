@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.ToolsResource;
 import io.apitomy.axiom.api.beans.Environment;
 import io.apitomy.axiom.api.beans.NewToolDefinition;

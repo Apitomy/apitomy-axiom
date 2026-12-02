@@ -1,10 +1,11 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import org.jboss.logging.Logger;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ import java.util.List;
 public class AssistantEventParser {
 
     private static final Logger LOG = Logger.getLogger(AssistantEventParser.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     /**
      * Parses a single NDJSON line from Claude Code's stream-json output into
@@ -59,7 +60,7 @@ public class AssistantEventParser {
 
         try {
             JsonNode node = MAPPER.readTree(line);
-            String type = node.path("type").asText("");
+            String type = node.path("type").asString("");
 
             return switch (type) {
                 case "system" -> parseSystem(node);
@@ -93,13 +94,13 @@ public class AssistantEventParser {
      * @return normalised SSE events for the frontend
      */
     private List<SseEvent> parseSystem(JsonNode root) {
-        String subtype = root.path("subtype").asText("");
+        String subtype = root.path("subtype").asString("");
         return switch (subtype) {
             case "init" -> {
                 ObjectNode data = JsonNodeFactory.instance.objectNode();
-                data.put("sessionId", root.path("session_id").asText());
-                data.put("cwd", root.path("cwd").asText());
-                data.put("model", root.path("model").asText());
+                data.put("sessionId", root.path("session_id").asString());
+                data.put("cwd", root.path("cwd").asString());
+                data.put("model", root.path("model").asString());
                 JsonNode slashCommands = root.path("slash_commands");
                 if (slashCommands.isArray()) {
                     data.set("slashCommands", slashCommands);
@@ -112,12 +113,12 @@ public class AssistantEventParser {
             }
             case "task_started" -> {
                 ObjectNode data = JsonNodeFactory.instance.objectNode();
-                data.put("toolUseId", root.path("tool_use_id").asText());
-                data.put("taskId", root.path("task_id").asText());
-                data.put("description", root.path("description").asText());
-                String taskType = root.path("task_type").asText("");
+                data.put("toolUseId", root.path("tool_use_id").asString());
+                data.put("taskId", root.path("task_id").asString());
+                data.put("description", root.path("description").asString());
+                String taskType = root.path("task_type").asString("");
                 if ("local_agent".equals(taskType)) {
-                    data.put("subagentType", root.path("subagent_type").asText());
+                    data.put("subagentType", root.path("subagent_type").asString());
                     yield List.of(new SseEvent("subagent_started", data));
                 } else {
                     yield List.of(new SseEvent("background_task_started", data));
@@ -125,31 +126,31 @@ public class AssistantEventParser {
             }
             case "task_progress" -> {
                 ObjectNode data = JsonNodeFactory.instance.objectNode();
-                data.put("toolUseId", root.path("tool_use_id").asText());
-                data.put("taskId", root.path("task_id").asText());
-                data.put("description", root.path("description").asText());
-                data.put("lastToolName", root.path("last_tool_name").asText());
+                data.put("toolUseId", root.path("tool_use_id").asString());
+                data.put("taskId", root.path("task_id").asString());
+                data.put("description", root.path("description").asString());
+                data.put("lastToolName", root.path("last_tool_name").asString());
                 JsonNode usage = root.path("usage");
                 data.put("toolCount", usage.path("tool_uses").asInt(0));
                 data.put("durationMs", usage.path("duration_ms").asLong(0));
                 yield List.of(new SseEvent("subagent_progress", data));
             }
             case "task_updated" -> {
-                String status = root.path("patch").path("status").asText("");
+                String status = root.path("patch").path("status").asString("");
                 if (status.isEmpty()) {
                     yield Collections.emptyList();
                 }
                 ObjectNode data = JsonNodeFactory.instance.objectNode();
-                data.put("taskId", root.path("task_id").asText());
+                data.put("taskId", root.path("task_id").asString());
                 data.put("status", status);
                 yield List.of(new SseEvent("subagent_status", data));
             }
             case "task_notification" -> {
                 ObjectNode data = JsonNodeFactory.instance.objectNode();
-                data.put("toolUseId", root.path("tool_use_id").asText());
-                data.put("taskId", root.path("task_id").asText());
-                data.put("status", root.path("status").asText());
-                data.put("summary", root.path("summary").asText());
+                data.put("toolUseId", root.path("tool_use_id").asString());
+                data.put("taskId", root.path("task_id").asString());
+                data.put("status", root.path("status").asString());
+                data.put("summary", root.path("summary").asString());
                 yield List.of(new SseEvent("subagent_completed", data));
             }
             default -> Collections.emptyList();
@@ -157,7 +158,7 @@ public class AssistantEventParser {
     }
 
     private List<SseEvent> parseAssistant(JsonNode root) {
-        String parentToolUseId = root.path("parent_tool_use_id").asText("");
+        String parentToolUseId = root.path("parent_tool_use_id").asString("");
         if (!parentToolUseId.isEmpty()) {
             return Collections.emptyList();
         }
@@ -167,21 +168,21 @@ public class AssistantEventParser {
         }
         List<SseEvent> events = new ArrayList<>();
         for (JsonNode block : content) {
-            String blockType = block.path("type").asText("");
+            String blockType = block.path("type").asString("");
             switch (blockType) {
                 case "text" -> {
                     ObjectNode data = JsonNodeFactory.instance.objectNode();
-                    data.put("text", block.path("text").asText());
+                    data.put("text", block.path("text").asString());
                     events.add(new SseEvent("assistant_text", data));
                 }
                 case "tool_use" -> {
                     ObjectNode data = JsonNodeFactory.instance.objectNode();
-                    data.put("id", block.path("id").asText());
-                    data.put("name", block.path("name").asText());
+                    data.put("id", block.path("id").asString());
+                    data.put("name", block.path("name").asString());
                     data.set("input", block.path("input"));
                     events.add(new SseEvent("tool_use", data));
                     JsonNode todos = block.path("input").path("todos");
-                    if ("TodoWrite".equals(block.path("name").asText()) && todos.isArray()) {
+                    if ("TodoWrite".equals(block.path("name").asString()) && todos.isArray()) {
                         ObjectNode todosData = JsonNodeFactory.instance.objectNode();
                         todosData.set("todos", normalizeTodos(todos));
                         events.add(new SseEvent("todos", todosData));
@@ -189,7 +190,7 @@ public class AssistantEventParser {
                 }
                 case "thinking" -> {
                     ObjectNode data = JsonNodeFactory.instance.objectNode();
-                    String thinking = block.path("thinking").asText("");
+                    String thinking = block.path("thinking").asString("");
                     if (!thinking.isBlank()) {
                         data.put("text", thinking);
                     }
@@ -211,11 +212,11 @@ public class AssistantEventParser {
         ArrayNode items = JsonNodeFactory.instance.arrayNode();
         for (JsonNode todo : todos) {
             ObjectNode item = JsonNodeFactory.instance.objectNode();
-            item.put("content", todo.path("content").asText(""));
-            item.put("status", todo.path("status").asText(""));
+            item.put("content", todo.path("content").asString(""));
+            item.put("status", todo.path("status").asString(""));
             for (String optional : List.of("priority", "activeForm")) {
-                if (todo.path(optional).isTextual()) {
-                    item.put(optional, todo.path(optional).asText());
+                if (todo.path(optional).isString()) {
+                    item.put(optional, todo.path(optional).asString());
                 }
             }
             items.add(item);
@@ -224,14 +225,14 @@ public class AssistantEventParser {
     }
 
     private static String blockContentText(JsonNode content) {
-        if (content.isTextual()) {
-            return content.asText();
+        if (content.isString()) {
+            return content.asString();
         }
         StringBuilder sb = new StringBuilder();
         if (content.isArray()) {
             for (JsonNode part : content) {
-                if (part.path("text").isTextual()) {
-                    sb.append(part.path("text").asText());
+                if (part.path("text").isString()) {
+                    sb.append(part.path("text").asString());
                 }
             }
         }
@@ -239,7 +240,7 @@ public class AssistantEventParser {
     }
 
     private List<SseEvent> parseUser(JsonNode root) {
-        String parentToolUseId = root.path("parent_tool_use_id").asText("");
+        String parentToolUseId = root.path("parent_tool_use_id").asString("");
         if (!parentToolUseId.isEmpty()) {
             return Collections.emptyList();
         }
@@ -253,21 +254,21 @@ public class AssistantEventParser {
         String blockText = "";
         if (content.isArray()) {
             for (JsonNode block : content) {
-                if ("tool_result".equals(block.path("type").asText())) {
-                    toolUseId = block.path("tool_use_id").asText();
+                if ("tool_result".equals(block.path("type").asString())) {
+                    toolUseId = block.path("tool_use_id").asString();
                     isError = block.path("is_error").asBoolean(false);
                     blockText = blockContentText(block.path("content"));
                     break;
                 }
             }
         }
-        String stderr = toolResult.path("stderr").asText("");
+        String stderr = toolResult.path("stderr").asString("");
         if (isError && !toolResult.isObject() && stderr.isEmpty()) {
-            stderr = !blockText.isEmpty() ? blockText : toolResult.asText("");
+            stderr = !blockText.isEmpty() ? blockText : toolResult.asString("");
         }
         ObjectNode data = JsonNodeFactory.instance.objectNode();
         data.put("toolUseId", toolUseId);
-        data.put("stdout", toolResult.path("stdout").asText(""));
+        data.put("stdout", toolResult.path("stdout").asString(""));
         data.put("stderr", stderr);
         data.put("isError", isError);
         data.put("interrupted", toolResult.path("interrupted").asBoolean(false));
@@ -276,7 +277,7 @@ public class AssistantEventParser {
 
     private List<SseEvent> parseResult(JsonNode root) {
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("sessionId", root.path("session_id").asText());
+        data.put("sessionId", root.path("session_id").asString());
         data.put("costUsd", root.path("total_cost_usd").asDouble(0));
         data.put("durationMs", root.path("duration_ms").asLong(0));
         JsonNode usage = root.path("usage");
@@ -284,20 +285,20 @@ public class AssistantEventParser {
                 + usage.path("cache_creation_input_tokens").asLong(0)
                 + usage.path("cache_read_input_tokens").asLong(0));
         data.put("outputTokens", usage.path("output_tokens").asLong(0));
-        data.put("success", "success".equals(root.path("subtype").asText()));
+        data.put("success", "success".equals(root.path("subtype").asString()));
         return List.of(new SseEvent("turn_complete", data));
     }
 
     private List<SseEvent> parseSdkControlRequest(JsonNode root) {
         JsonNode request = root.path("request");
-        if (!"permission".equals(request.path("subtype").asText())) {
+        if (!"permission".equals(request.path("subtype").asString())) {
             return Collections.emptyList();
         }
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("requestId", request.path("request_id").asText());
-        data.put("toolName", request.path("tool_name").asText());
+        data.put("requestId", request.path("request_id").asString());
+        data.put("toolName", request.path("tool_name").asString());
         data.set("toolInput", request.path("tool_input"));
-        String parentToolUseId = root.path("parent_tool_use_id").asText("");
+        String parentToolUseId = root.path("parent_tool_use_id").asString("");
         if (!parentToolUseId.isEmpty()) {
             data.put("subagentToolUseId", parentToolUseId);
         }
@@ -306,20 +307,20 @@ public class AssistantEventParser {
 
     private List<SseEvent> parseControlRequest(JsonNode root) {
         JsonNode request = root.path("request");
-        String subtype = request.path("subtype").asText("");
+        String subtype = request.path("subtype").asString("");
         if (!"can_use_tool".equals(subtype)) {
             return Collections.emptyList();
         }
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("requestId", root.path("request_id").asText());
-        data.put("toolName", request.path("tool_name").asText());
-        data.put("description", request.path("description").asText());
+        data.put("requestId", root.path("request_id").asString());
+        data.put("toolName", request.path("tool_name").asString());
+        data.put("description", request.path("description").asString());
         data.set("toolInput", request.path("input"));
-        String parentToolUseId = root.path("parent_tool_use_id").asText("");
+        String parentToolUseId = root.path("parent_tool_use_id").asString("");
         if (!parentToolUseId.isEmpty()) {
             data.put("subagentToolUseId", parentToolUseId);
         }
-        String agentId = request.path("agent_id").asText("");
+        String agentId = request.path("agent_id").asString("");
         if (!agentId.isEmpty()) {
             data.put("agentId", agentId);
         }
@@ -353,8 +354,8 @@ public class AssistantEventParser {
             return Collections.emptyList();
         }
         ObjectNode data = JsonNodeFactory.instance.objectNode();
-        data.put("toolUseId", toolUseId.asText());
-        data.put("toolName", toolName.asText());
+        data.put("toolUseId", toolUseId.asString());
+        data.put("toolName", toolName.asString());
         data.put("elapsedSeconds", elapsed.asInt());
         return List.of(new SseEvent("tool_progress", data));
     }

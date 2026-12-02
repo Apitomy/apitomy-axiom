@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.agents.spi.Agent;
 import io.apitomy.axiom.agents.spi.AgentRegistry;
 import io.apitomy.axiom.core.entities.SessionTemplateEntity;
@@ -12,8 +12,8 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -132,7 +132,7 @@ public class SessionTemplateService {
                 SessionTemplate template = parseTemplateJson(node, true);
                 builtInTemplates.put(template.templateId(), template);
                 LOG.infof("Loaded built-in template: %s", template.templateId());
-            } catch (IOException e) {
+            } catch (JacksonException | java.io.IOException e) {
                 LOG.errorf(e, "Failed to load built-in template: %s", fileName);
             }
         }
@@ -404,7 +404,7 @@ public class SessionTemplateService {
         try {
             JsonNode node = objectMapper.readTree(json);
             return node.isObject() && node.size() > 0 ? node.toString() : null;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Invalid environment JSON", e);
         }
     }
@@ -434,17 +434,17 @@ public class SessionTemplateService {
         JsonNode envNode = node.path("environment");
         String environment = envNode.isObject() ? envNode.toString() : null;
         return new SessionTemplate(
-                node.path("templateId").asText(),
-                node.path("name").asText(),
-                node.path("description").asText(""),
-                node.path("systemPrompt").asText(""),
-                node.path("welcomeMessage").asText(null),
-                node.path("initialMessage").asText(null),
-                node.path("workingDirectory").asText(null),
-                node.path("model").asText(null),
-                node.path("engine").asText(null),
-                node.path("initScript").asText(null),
-                node.path("initScriptType").asText(null),
+                node.path("templateId").asString(),
+                node.path("name").asString(),
+                node.path("description").asString(""),
+                node.path("systemPrompt").asString(""),
+                node.path("welcomeMessage").asString(null),
+                node.path("initialMessage").asString(null),
+                node.path("workingDirectory").asString(null),
+                node.path("model").asString(null),
+                node.path("engine").asString(null),
+                node.path("initScript").asString(null),
+                node.path("initScriptType").asString(null),
                 environment,
                 jsonArrayToList(node.path("mcpServers")),
                 jsonArrayToList(node.path("allowedTools")),
@@ -457,7 +457,7 @@ public class SessionTemplateService {
         List<String> result = new ArrayList<>();
         if (arrayNode.isArray()) {
             for (JsonNode item : arrayNode) {
-                result.add(item.asText());
+                result.add(item.asString());
             }
         }
         return result;

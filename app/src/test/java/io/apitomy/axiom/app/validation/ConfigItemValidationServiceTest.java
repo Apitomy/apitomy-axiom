@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.validation;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.filters.SubscriptionFilterEvaluator;
 import io.apitomy.axiom.core.services.SecretExpiry;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConfigItemValidationServiceTest {
 
     /** Matches the Quarkus ObjectMapper, which ignores unknown properties. */
-    private final ObjectMapper mapper = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper mapper = new JsonMapper();
     private ConfigItemValidationService service;
 
     @BeforeEach

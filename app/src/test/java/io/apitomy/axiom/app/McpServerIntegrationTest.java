@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.ToolDefinitionEntity;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -127,9 +127,9 @@ class McpServerIntegrationTest {
             // Find the hello_world tool
             boolean foundHelloWorld = false;
             for (JsonNode tool : tools) {
-                if ("hello_world".equals(tool.get("name").asText())) {
+                if ("hello_world".equals(tool.get("name").asString())) {
                     foundHelloWorld = true;
-                    assertEquals("Says hello to someone", tool.get("description").asText());
+                    assertEquals("Says hello to someone", tool.get("description").asString());
 
                     // Verify input schema
                     JsonNode inputSchema = tool.get("inputSchema");
@@ -158,7 +158,7 @@ class McpServerIntegrationTest {
             JsonNode content = callResponse.get("result").get("content");
             assertTrue(content.isArray() && content.size() > 0,
                     "Result should have content array");
-            String text = content.get(0).get("text").asText();
+            String text = content.get(0).get("text").asString();
             assertTrue(text.contains("Hello, Axiom!"),
                     "Tool output should contain 'Hello, Axiom!' but was: " + text);
             assertNull(callResponse.get("result").get("isError"),
@@ -220,7 +220,7 @@ class McpServerIntegrationTest {
             assertNotNull(result, "Should get a result even for unknown tools");
             assertTrue(result.get("isError").asBoolean(),
                     "Unknown tool should return isError=true");
-            assertTrue(result.get("content").get(0).get("text").asText()
+            assertTrue(result.get("content").get(0).get("text").asString()
                             .contains("Unknown tool"),
                     "Error message should mention unknown tool");
 
@@ -284,7 +284,7 @@ class McpServerIntegrationTest {
             assertNull(result.get("isError"),
                     "Should not be an error");
 
-            String output = result.get("content").get(0).get("text").asText();
+            String output = result.get("content").get(0).get("text").asString();
             assertTrue(output.contains("Hello from file!"),
                     "Output should contain the file content but was: " + output);
             assertTrue(output.contains("Line 2"),

@@ -1,6 +1,6 @@
 package io.apitomy.axiom.events.core;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.StreamEventEntity;
 import io.apitomy.axiom.core.events.StreamEventPersisted;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;

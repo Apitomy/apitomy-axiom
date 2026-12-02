@@ -1,8 +1,8 @@
 package io.apitomy.axiom.core.services;
 
 import io.apitomy.axiom.core.entities.ActionTypeField;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
 import java.util.Collection;

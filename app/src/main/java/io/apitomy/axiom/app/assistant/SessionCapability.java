@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -60,7 +60,7 @@ public enum SessionCapability {
             return Collections.emptySet();
         }
         EnumSet<SessionCapability> result = EnumSet.noneOf(SessionCapability.class);
-        array.forEach(n -> fromJsonName(n.asText()).ifPresent(result::add));
+        array.forEach(n -> fromJsonName(n.asString()).ifPresent(result::add));
         return Collections.unmodifiableSet(result);
     }
 }

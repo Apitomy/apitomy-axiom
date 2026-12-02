@@ -1,6 +1,7 @@
 package io.apitomy.axiom.core.events.model;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.events.model.payloads.EventPayload;
 import io.apitomy.axiom.core.events.model.payloads.IssueCreatedPayload;
 import io.apitomy.axiom.core.events.model.payloads.PrMergedPayload;
@@ -18,7 +19,7 @@ class EventPayloadSerializationTest {
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
+        mapper = new JsonMapper();
     }
 
     @Test

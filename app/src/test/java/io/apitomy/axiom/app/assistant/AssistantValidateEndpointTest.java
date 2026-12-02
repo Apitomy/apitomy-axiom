@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriverFactory;
 import io.quarkus.test.InjectMock;
@@ -87,10 +88,10 @@ class AssistantValidateEndpointTest {
     @Test
     void mcpServerSessionIdMatchesPublicSessionId() throws IOException {
         Path sessionDir = assistantSessionManager.getSession(sessionId).getSessionDirectory();
-        JsonNode mcpConfig = new ObjectMapper()
+        JsonNode mcpConfig = new JsonMapper()
                 .readTree(Files.readString(sessionDir.resolve("mcp-config.json")));
         String mcpSessionId = mcpConfig.path("mcpServers").path("axiom").path("env")
-                .path("AXIOM_ASSISTANT_SESSION_ID").asText();
+                .path("AXIOM_ASSISTANT_SESSION_ID").asString();
         assertEquals(sessionId, mcpSessionId);
 
         given()

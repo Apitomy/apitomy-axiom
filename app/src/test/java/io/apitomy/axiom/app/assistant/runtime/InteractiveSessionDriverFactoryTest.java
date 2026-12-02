@@ -2,8 +2,9 @@ package io.apitomy.axiom.app.assistant.runtime;
 
 import io.apitomy.axiom.app.mcp.McpServerDefinition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.AssistantContextBuilder;
 import io.apitomy.axiom.app.assistant.AssistantEventParser;
 import org.junit.jupiter.api.Test;
@@ -254,8 +255,8 @@ class InteractiveSessionDriverFactoryTest {
                         }, "github-copilot/claude-sonnet-5", "Session", Map.of(), null,
                         List.of("Read(*)", "mcp__axiom__axiom_list_tools")));
 
-        JsonNode config = new ObjectMapper().readTree(Files.readString(sessionDir.resolve("opencode.json")));
-        assertEquals("allow", config.path("permission").path("axiom_axiom_list_tools").asText());
+        JsonNode config = new JsonMapper().readTree(Files.readString(sessionDir.resolve("opencode.json")));
+        assertEquals("allow", config.path("permission").path("axiom_axiom_list_tools").asString());
     }
 
     @Test

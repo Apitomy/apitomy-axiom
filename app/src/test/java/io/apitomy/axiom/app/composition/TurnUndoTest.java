@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.CompositionEntity;
 import io.apitomy.axiom.core.entities.CompositionItemEntity;
@@ -68,7 +68,7 @@ class TurnUndoTest {
         assertEquals(List.of("tool/tu-edited"), result.skipped());
         assertEquals(List.of("tool/tu-created"), result.removed());
         assertTrue(result.workflowRestorable());
-        assertEquals("", result.workflowBefore().path("description").asText(""));
+        assertEquals("", result.workflowBefore().path("description").asString(""));
         CompositionItemEntity restored = service.items(composition.id).stream()
                 .filter(i -> "tu-changed".equals(i.name)).findFirst().orElseThrow();
         assertEquals(originalChanged, restored.contentRevision);

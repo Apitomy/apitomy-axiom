@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.rest;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.TracesResource;
 import io.apitomy.axiom.api.beans.Detail;
 import io.apitomy.axiom.api.beans.ToolCallCompletion;
@@ -433,6 +434,7 @@ public class TraceResourceImpl implements TracesResource {
 
         private final Map<String, Object> properties;
 
+        @JsonCreator
         DynamicDetail(Map<String, Object> properties) {
             this.properties = properties;
         }

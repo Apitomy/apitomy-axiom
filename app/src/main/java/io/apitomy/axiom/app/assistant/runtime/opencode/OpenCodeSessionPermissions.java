@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.agents.opencode.OpenCodePermissionMapper;
 import org.jboss.logging.Logger;
 
@@ -95,7 +95,7 @@ public final class OpenCodeSessionPermissions {
             any = true;
             if (pattern == null || pattern.isEmpty() || "*".equals(pattern)) {
                 permission.put(key, ALLOW);
-            } else if (!ALLOW.equals(permission.path(key).asText(null))) {
+            } else if (!ALLOW.equals(permission.path(key).asString(null))) {
                 JsonNode existing = permission.get(key);
                 ObjectNode patterns = existing != null && existing.isObject()
                         ? (ObjectNode) existing

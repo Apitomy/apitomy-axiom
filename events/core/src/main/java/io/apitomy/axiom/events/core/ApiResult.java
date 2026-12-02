@@ -1,6 +1,6 @@
 package io.apitomy.axiom.events.core;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Result of an API call to an external service.

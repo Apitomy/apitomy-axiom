@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class ClaudeMcpConfigWriterTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @Test
     void writesStdioAndHttpServersWithEscaping() throws Exception {
@@ -28,12 +29,12 @@ class ClaudeMcpConfigWriterTest {
         JsonNode root = mapper.readTree(ClaudeMcpConfigWriter.toJson(mapper, servers));
 
         JsonNode gh = root.path("mcpServers").path("gh");
-        assertEquals("npx", gh.path("command").asText());
-        assertEquals("a \"quoted\" arg", gh.path("args").get(0).asText());
-        assertEquals("v\\x", gh.path("env").path("K").asText());
+        assertEquals("npx", gh.path("command").asString());
+        assertEquals("a \"quoted\" arg", gh.path("args").get(0).asString());
+        assertEquals("v\\x", gh.path("env").path("K").asString());
         JsonNode remote = root.path("mcpServers").path("remote");
-        assertEquals("http", remote.path("type").asText());
-        assertEquals("https://x.io/mcp", remote.path("url").asText());
+        assertEquals("http", remote.path("type").asString());
+        assertEquals("https://x.io/mcp", remote.path("url").asString());
         assertFalse(remote.has("command"));
     }
 
@@ -46,7 +47,7 @@ class ClaudeMcpConfigWriterTest {
         Map<String, McpServerDefinition> servers = Map.of("r",
                 McpServerDefinition.remote("sse", "https://x.io/sse", Map.of("Authorization", "Bearer t"), null));
         JsonNode r = mapper.readTree(ClaudeMcpConfigWriter.toJson(mapper, servers)).path("mcpServers").path("r");
-        assertEquals("sse", r.path("type").asText());
-        assertEquals("Bearer t", r.path("headers").path("Authorization").asText());
+        assertEquals("sse", r.path("type").asString());
+        assertEquals("Bearer t", r.path("headers").path("Authorization").asString());
     }
 }

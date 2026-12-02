@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.summary;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.app.McpConfigGenerator;
 import io.apitomy.axiom.app.McpServerInstaller;
 import io.apitomy.axiom.app.mcp.ClaudeMcpConfigWriter;

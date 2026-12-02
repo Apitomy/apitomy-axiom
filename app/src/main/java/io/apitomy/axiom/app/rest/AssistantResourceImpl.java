@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.api.beans.Environment;
 import io.apitomy.axiom.api.AssistantResource;
 import io.apitomy.axiom.api.beans.AssistantApplyError;
@@ -51,6 +51,7 @@ import jakarta.ws.rs.sse.OutboundSseEvent;
 import jakarta.ws.rs.sse.Sse;
 import jakarta.ws.rs.sse.SseEventSink;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -186,6 +187,8 @@ public class AssistantResourceImpl implements AssistantResource {
                         .name("error")
                         .data("{\"message\":\"Session not found\"}")
                         .build());
+            } catch (java.io.IOException e) {
+                // Client disconnected; nothing further to do.
             }
             return;
         }
@@ -376,7 +379,7 @@ public class AssistantResourceImpl implements AssistantResource {
             session.respondToPermission(
                     data.getPermissionId(), data.getAllow(),
                     Boolean.TRUE.equals(data.getAlways()), toolInput);
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             throw new WebApplicationException(
                     "Failed to respond to permission: " + e.getMessage(), 500);
         }
@@ -416,7 +419,7 @@ public class AssistantResourceImpl implements AssistantResource {
         AssistantSession session = requireSession(sessionId);
         requireConfigAssistant(session);
         try {
-            com.fasterxml.jackson.databind.JsonNode content =
+            tools.jackson.databind.JsonNode content =
                     sessionManager.getItemContent(sessionId, itemType, itemName);
             if (content == null) {
                 throw new WebApplicationException(
@@ -604,7 +607,7 @@ public class AssistantResourceImpl implements AssistantResource {
             throw new WebApplicationException(e.getMessage(), 404);
         } catch (IllegalArgumentException e) {
             throw new WebApplicationException(e.getMessage(), 400);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WebApplicationException("Invalid environment: " + e.getMessage(), 400);
         }
     }

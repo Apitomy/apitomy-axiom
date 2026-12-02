@@ -1,6 +1,6 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -35,7 +35,7 @@ class JiraFixturesTest {
     void apicurio137FixtureKeepsTheRealChangelogShape() {
         JsonNode histories = JiraFixtures.load("apicurio-137-issue.json").path("changelog").path("histories");
         assertEquals(12, histories.size());
-        assertEquals("93654267", histories.get(0).path("id").asText());
-        assertEquals("93654105", histories.get(11).path("id").asText());
+        assertEquals("93654267", histories.get(0).path("id").asString());
+        assertEquals("93654105", histories.get(11).path("id").asString());
     }
 }

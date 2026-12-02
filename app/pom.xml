@@ -116,6 +116,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- Needed by MigrationSchemaValidationTest, which bootstraps plain Hibernate outside Quarkus -->
+            <groupId>org.hibernate.accessor</groupId>
+            <artifactId>hibernate-accessor-bytebuddy</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>io.rest-assured</groupId>
             <artifactId>rest-assured</artifactId>
             <scope>test</scope>

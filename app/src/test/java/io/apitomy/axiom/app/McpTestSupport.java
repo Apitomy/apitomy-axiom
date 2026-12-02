@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -30,8 +30,8 @@ public final class McpTestSupport {
      */
     public static List<String> configuredCommand(JsonNode server) {
         List<String> cmd = new ArrayList<>();
-        cmd.add(server.path("command").asText());
-        server.path("args").forEach(a -> cmd.add(a.asText()));
+        cmd.add(server.path("command").asString());
+        server.path("args").forEach(a -> cmd.add(a.asString()));
         return cmd;
     }
 
@@ -43,8 +43,8 @@ public final class McpTestSupport {
      */
     public static boolean isLaunched(JsonNode server) {
         JsonNode args = server.path("args");
-        return "node".equals(server.path("command").asText()) && args.size() >= 4
-                && args.get(0).asText().endsWith("env-launcher.js") && "--keep".equals(args.get(1).asText());
+        return "node".equals(server.path("command").asString()) && args.size() >= 4
+                && args.get(0).asString().endsWith("env-launcher.js") && "--keep".equals(args.get(1).asString());
     }
 
     /**
@@ -73,7 +73,7 @@ public final class McpTestSupport {
         if (!isLaunched(server)) {
             return List.of();
         }
-        String csv = server.path("args").get(2).asText();
+        String csv = server.path("args").get(2).asString();
         return csv.isEmpty() ? List.of() : List.of(csv.split(","));
     }
 
@@ -104,7 +104,7 @@ public final class McpTestSupport {
     public static Map<String, String> configuredEnv(JsonNode server) {
         Map<String, String> env = new java.util.LinkedHashMap<>();
         JsonNode node = server.has("env") ? server.get("env") : server.path("environment");
-        node.fields().forEachRemaining(e -> env.put(e.getKey(), e.getValue().asText()));
+        node.properties().iterator().forEachRemaining(e -> env.put(e.getKey(), e.getValue().asString()));
         return env;
     }
 
@@ -131,7 +131,7 @@ public final class McpTestSupport {
         send(stdin, mapper, Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/call",
                 "params", Map.of("name", toolName, "arguments", args)));
         JsonNode response = read(stdout, mapper, 15000);
-        return response.path("result").path("content").path(0).path("text").asText();
+        return response.path("result").path("content").path(0).path("text").asString();
     }
 
     private static void send(OutputStream out, ObjectMapper mapper, Map<String, Object> message) throws Exception {

@@ -1,7 +1,8 @@
 package io.apitomy.axiom.events.github.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
 import io.apitomy.axiom.core.events.schema.EventSchemaRegistry;
 
@@ -12,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** Test normalizer that fails the test if any produced event does not match its JSON Schema. */
 class ValidatingGitHubNormalizer extends GitHubEventNormalizerV2 {
 
-    private static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new ObjectMapper());
+    private static final EventSchemaRegistry REGISTRY = new EventSchemaRegistry(new JsonMapper());
 
     ValidatingGitHubNormalizer(ObjectMapper mapper) {
         super(mapper);

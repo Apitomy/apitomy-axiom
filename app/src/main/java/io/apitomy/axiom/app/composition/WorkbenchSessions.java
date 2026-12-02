@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.app.assistant.AssistantContextBuilder;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.AssistantSession;
@@ -284,10 +284,10 @@ public class WorkbenchSessions {
             case "turn_complete" -> new WorkbenchSessionEvent(compositionId, WorkbenchSessionEvent.Kind.TURN_COMPLETE,
                     null, eventIndex);
             case "session_ended" -> new WorkbenchSessionEvent(compositionId, WorkbenchSessionEvent.Kind.FAILED,
-                    event.data().path("message").asText("The agent session ended"), eventIndex);
-            case "session_error" -> "ProviderRetry".equals(event.data().path("name").asText()) ? null
+                    event.data().path("message").asString("The agent session ended"), eventIndex);
+            case "session_error" -> "ProviderRetry".equals(event.data().path("name").asString()) ? null
                     : new WorkbenchSessionEvent(compositionId, WorkbenchSessionEvent.Kind.FAILED,
-                            event.data().path("message").asText(null), eventIndex);
+                            event.data().path("message").asString(null), eventIndex);
             default -> null;
         };
     }
@@ -299,9 +299,9 @@ public class WorkbenchSessions {
                 continue;
             }
             if ("user_message".equals(event.type())) {
-                entries.add("- user: " + truncate(event.data().path("content").asText()));
+                entries.add("- user: " + truncate(event.data().path("content").asString()));
             } else if ("assistant_text".equals(event.type())) {
-                entries.add("- assistant: " + truncate(event.data().path("text").asText()));
+                entries.add("- assistant: " + truncate(event.data().path("text").asString()));
             }
         }
         List<String> recent = entries.subList(Math.max(0, entries.size() - RECAP_ENTRIES), entries.size());

@@ -1,8 +1,7 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.CompositionTestRun;
 import io.apitomy.axiom.api.beans.CompositionTestValues;
 import io.apitomy.axiom.app.DraftTestRunner;
@@ -15,6 +14,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -266,7 +266,7 @@ public class CompositionTestRuns {
             try {
                 String json = mapper.writeValueAsString(Map.of("v", "${secret:" + name + "}"));
                 values.add(environmentResolver.resolve(json).get("v"));
-            } catch (JsonProcessingException | MissingSecretException e) {
+            } catch (JacksonException | MissingSecretException e) {
                 LOG.debugf("Secret %s not resolved for redaction: %s", name, e.getMessage());
             }
         }
@@ -277,15 +277,15 @@ public class CompositionTestRuns {
     private Map<String, String> environmentOf(JsonNode content) {
         JsonNode env = content.path("environment");
         try {
-            if (env.isTextual() && !env.asText().isBlank()) {
-                env = mapper.readTree(env.asText());
+            if (env.isString() && !env.asString().isBlank()) {
+                env = mapper.readTree(env.asString());
             }
             if (env.isObject()) {
                 Map<String, String> result = new java.util.LinkedHashMap<>();
-                env.fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
+                env.properties().iterator().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asString()));
                 return result;
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.debugf("Unreadable action type environment: %s", e.getMessage());
         }
         return Map.of();
@@ -455,7 +455,7 @@ public class CompositionTestRuns {
         if (!"action-type".equals(item.itemType)) {
             return null;
         }
-        String mode = service.contentOf(item).path("executionMode").asText("");
+        String mode = service.contentOf(item).path("executionMode").asString("");
         return switch (mode) {
             case "agent", "script", "node" -> CompositionTestRun.ExecutionMode.fromValue(mode);
             default -> null;
@@ -480,7 +480,7 @@ public class CompositionTestRuns {
     private void fire(long compositionId, CompositionTestRun run) {
         try {
             sseEvents.fire(SseEvent.compositionTestRun(compositionId, mapper.writeValueAsString(run)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.warnf("Could not serialize test run %s: %s", run.getId(), e.getMessage());
         }
     }

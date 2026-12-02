@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.apitomy.axiom.agents.opencode.OpenCodeServerManager;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Assumptions;
@@ -143,8 +143,8 @@ class OpenCodeAssistantProtocolHarnessTest {
     private static String permissionId(OpenCodeAssistantClient.OpenCodeRawEvent event) {
         JsonNode properties = event.payload().path("properties");
         return properties.isObject()
-                ? properties.path("id").asText("")
-                : event.payload().path("id").asText("");
+                ? properties.path("id").asString("")
+                : event.payload().path("id").asString("");
     }
 
     private static boolean hasAssistantEvent(List<OpenCodeAssistantClient.OpenCodeRawEvent> events,
@@ -244,9 +244,9 @@ class OpenCodeAssistantProtocolHarnessTest {
 
         if (node.isObject()) {
             String directSessionId = firstNonBlank(
-                    node.path("sessionID").asText(""),
-                    node.path("sessionId").asText(""),
-                    node.path("session_id").asText("")
+                    node.path("sessionID").asString(""),
+                    node.path("sessionId").asString(""),
+                    node.path("session_id").asString("")
             );
             if (!directSessionId.isBlank()) {
                 return Optional.of(directSessionId);
@@ -255,17 +255,17 @@ class OpenCodeAssistantProtocolHarnessTest {
             JsonNode sessionNode = node.path("session");
             if (sessionNode.isObject()) {
                 String nestedSessionId = firstNonBlank(
-                        sessionNode.path("id").asText(""),
-                        sessionNode.path("sessionID").asText(""),
-                        sessionNode.path("sessionId").asText(""),
-                        sessionNode.path("session_id").asText("")
+                        sessionNode.path("id").asString(""),
+                        sessionNode.path("sessionID").asString(""),
+                        sessionNode.path("sessionId").asString(""),
+                        sessionNode.path("session_id").asString("")
                 );
                 if (!nestedSessionId.isBlank()) {
                     return Optional.of(nestedSessionId);
                 }
             }
 
-            Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+            Iterator<Map.Entry<String, JsonNode>> fields = node.properties().iterator();
             while (fields.hasNext()) {
                 Map.Entry<String, JsonNode> entry = fields.next();
                 Optional<String> nested = findSessionIdRecursive(entry.getValue());
@@ -297,7 +297,7 @@ class OpenCodeAssistantProtocolHarnessTest {
     }
 
     private static String eventType(OpenCodeAssistantClient.OpenCodeRawEvent event) {
-        return event.payload().path("type").asText("");
+        return event.payload().path("type").asString("");
     }
 
     private static final class EventStreamTap implements AutoCloseable {
@@ -417,8 +417,8 @@ class OpenCodeAssistantProtocolHarnessTest {
             List<OpenCodeAssistantClient.OpenCodeRawEvent> snapshot = eventsFromIndex(startIndex);
             List<String> names = new ArrayList<>();
             for (OpenCodeAssistantClient.OpenCodeRawEvent event : snapshot) {
-                String payloadType = event.payload().path("type").asText("");
-                String payloadStatus = event.payload().path("status").asText("");
+                String payloadType = event.payload().path("type").asString("");
+                String payloadStatus = event.payload().path("status").asString("");
                 names.add(event.eventName() + "|type=" + payloadType + "|status=" + payloadStatus);
             }
             return names.toString();

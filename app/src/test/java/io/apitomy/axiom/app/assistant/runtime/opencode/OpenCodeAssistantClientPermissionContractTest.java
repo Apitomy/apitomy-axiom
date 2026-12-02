@@ -1,5 +1,6 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -108,10 +109,10 @@ class OpenCodeAssistantClientPermissionContractTest {
 
             client.sendPromptAsync(SESSION_ID, "hello", null, "You are the Axiom Configuration Assistant.");
 
-            com.fasterxml.jackson.databind.JsonNode body =
-                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(recordingServer.rawBody());
-            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asText());
-            assertEquals("hello", body.path("parts").get(0).path("text").asText());
+            tools.jackson.databind.JsonNode body =
+                    new JsonMapper().readTree(recordingServer.rawBody());
+            assertEquals("You are the Axiom Configuration Assistant.", body.path("system").asString());
+            assertEquals("hello", body.path("parts").get(0).path("text").asString());
         } finally {
             recordingServer.close();
         }

@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.SdkFunctionRegistry;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.axiom.core.entities.ThreadEntryEntity;
@@ -10,9 +10,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import org.jboss.logging.Logger;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -165,7 +164,7 @@ public class SdkCallService {
         String payload;
         try {
             payload = toPayloadJson(params.get("payload"));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return SdkCallResult.error("payload is not valid JSON: " + e.getOriginalMessage());
         }
 
@@ -359,7 +358,7 @@ public class SdkCallService {
         if (json == null || json.isBlank()) return Map.of();
         try {
             return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() { });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Map.of();
         }
     }
@@ -380,9 +379,9 @@ public class SdkCallService {
      *
      * @param value the raw payload parameter
      * @return the payload as a JSON string
-     * @throws JsonProcessingException if a string payload is not valid JSON
+     * @throws JacksonException if a string payload is not valid JSON
      */
-    private String toPayloadJson(Object value) throws JsonProcessingException {
+    private String toPayloadJson(Object value) {
         if (value == null) return "{}";
         if (value instanceof String s) {
             if (s.isBlank()) return "{}";

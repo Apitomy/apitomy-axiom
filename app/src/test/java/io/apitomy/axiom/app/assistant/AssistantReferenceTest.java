@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.ImportExportService;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigItemValidationService;
@@ -118,10 +118,10 @@ class AssistantReferenceTest {
                 "/templates/assistant-templates/axiom-config-assistant.json").readAllBytes(),
                 StandardCharsets.UTF_8);
         JsonNode json = mapper.readTree(template);
-        String prompt = json.path("systemPrompt").asText();
+        String prompt = json.path("systemPrompt").asString();
         assertTrue(prompt.contains("`node` by default"), "prompt must make node the default non-AI mode");
         assertTrue(prompt.contains("`node` mode"), "prompt concepts must mention node mode");
-        assertTrue(json.path("welcomeMessage").asText().contains("Node.js"), "welcome message must mention Node.js");
+        assertTrue(json.path("welcomeMessage").asString().contains("Node.js"), "welcome message must mention Node.js");
 
         String ref = generator.generate();
         for (String expected : List.of("Choosing an execution mode", "Node.js pitfalls", "`require` is not defined",
@@ -151,7 +151,7 @@ class AssistantReferenceTest {
             assertTrue(example.contains(expected), "example workflow must show: " + expected);
         }
         String prompt = mapper.readTree(getClass().getResourceAsStream(
-                "/templates/assistant-templates/axiom-config-assistant.json")).path("systemPrompt").asText();
+                "/templates/assistant-templates/axiom-config-assistant.json")).path("systemPrompt").asString();
         assertTrue(prompt.contains("Receive-event nodes must correlate"), prompt);
     }
 
@@ -221,7 +221,7 @@ class AssistantReferenceTest {
         String template = new String(getClass().getResourceAsStream(
                 "/templates/assistant-templates/axiom-config-assistant.json").readAllBytes(),
                 StandardCharsets.UTF_8);
-        String prompt = mapper.readTree(template).path("systemPrompt").asText();
+        String prompt = mapper.readTree(template).path("systemPrompt").asString();
         assertTrue(prompt.contains("{{reference}}"));
         assertTrue(prompt.contains("axiom_validate_item"));
         assertFalse(prompt.contains("\"START\""));

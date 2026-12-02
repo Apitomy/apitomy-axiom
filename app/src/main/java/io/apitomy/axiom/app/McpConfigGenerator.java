@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app;
 
 import io.apitomy.axiom.core.config.AxiomHome;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.agents.claudecode.ClaudeCodeMcpManager;
 import io.apitomy.axiom.core.entities.ToolDefinitionEntity;
 import io.apitomy.axiom.agents.copilot.CopilotMcpManager;

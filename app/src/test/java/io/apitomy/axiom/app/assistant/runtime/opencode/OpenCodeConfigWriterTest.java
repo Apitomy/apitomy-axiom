@@ -2,9 +2,10 @@ package io.apitomy.axiom.app.assistant.runtime.opencode;
 
 import io.apitomy.axiom.app.mcp.McpServerDefinition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenCodeConfigWriterTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @Test
     void buildsLocalServerWithCommandArgsAndEnvironment() {
@@ -32,13 +33,13 @@ class OpenCodeConfigWriterTest {
         JsonNode config = OpenCodeConfigWriter.buildConfig(servers);
 
         JsonNode axiom = config.path("mcp").path("axiom");
-        assertEquals("local", axiom.path("type").asText());
-        assertEquals("node", axiom.path("command").get(0).asText());
-        assertEquals("/home/u/.axiom/assistant-mcp-server/server.js", axiom.path("command").get(1).asText());
+        assertEquals("local", axiom.path("type").asString());
+        assertEquals("node", axiom.path("command").get(0).asString());
+        assertEquals("/home/u/.axiom/assistant-mcp-server/server.js", axiom.path("command").get(1).asString());
         assertEquals(2, axiom.path("command").size());
-        assertEquals("http://localhost:9090/api/v1", axiom.path("environment").path("AXIOM_API_URL").asText());
+        assertEquals("http://localhost:9090/api/v1", axiom.path("environment").path("AXIOM_API_URL").asString());
         assertTrue(axiom.path("enabled").asBoolean());
-        assertEquals("https://opencode.ai/config.json", config.path("$schema").asText());
+        assertEquals("https://opencode.ai/config.json", config.path("$schema").asString());
     }
 
     @Test
@@ -55,8 +56,8 @@ class OpenCodeConfigWriterTest {
                 Map.of("remote", McpServerDefinition.http("http://127.0.0.1:8000/mcp")));
 
         JsonNode remote = config.path("mcp").path("remote");
-        assertEquals("remote", remote.path("type").asText());
-        assertEquals("http://127.0.0.1:8000/mcp", remote.path("url").asText());
+        assertEquals("remote", remote.path("type").asString());
+        assertEquals("http://127.0.0.1:8000/mcp", remote.path("url").asString());
         assertTrue(remote.path("enabled").asBoolean());
         assertFalse(remote.has("command"));
     }
@@ -67,8 +68,8 @@ class OpenCodeConfigWriterTest {
                 McpServerDefinition.remote("sse", "https://x.io/sse", Map.of("Authorization", "Bearer t"), 7000)));
 
         JsonNode remote = config.path("mcp").path("remote");
-        assertEquals("remote", remote.path("type").asText());
-        assertEquals("Bearer t", remote.path("headers").path("Authorization").asText());
+        assertEquals("remote", remote.path("type").asString());
+        assertEquals("Bearer t", remote.path("headers").path("Authorization").asString());
         assertEquals(7000, remote.path("timeout").asInt());
     }
 
@@ -88,7 +89,7 @@ class OpenCodeConfigWriterTest {
 
         assertEquals(sessionDir.resolve("opencode.json"), written);
         JsonNode parsed = MAPPER.readTree(Files.readString(written));
-        assertEquals("remote", parsed.path("mcp").path("remote").path("type").asText());
+        assertEquals("remote", parsed.path("mcp").path("remote").path("type").asString());
     }
 
     @Test
@@ -105,9 +106,9 @@ class OpenCodeConfigWriterTest {
         Path written = OpenCodeConfigWriter.writeConfig(sessionDir, Map.of(), permission);
 
         JsonNode parsed = MAPPER.readTree(Files.readString(written));
-        assertEquals("ask", parsed.path("permission").path("*").asText());
-        assertEquals("allow", parsed.path("permission").path("read").asText());
-        assertEquals("allow", parsed.path("permission").path("bash").path("ls *").asText());
+        assertEquals("ask", parsed.path("permission").path("*").asString());
+        assertEquals("allow", parsed.path("permission").path("read").asString());
+        assertEquals("allow", parsed.path("permission").path("bash").path("ls *").asString());
     }
 
     @Test

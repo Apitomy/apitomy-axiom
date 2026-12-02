@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.app.assistant.AssistantSession;
 import io.apitomy.axiom.app.assistant.AssistantSessionManager;
 import io.apitomy.axiom.app.assistant.HistoryJournal;
@@ -191,7 +191,7 @@ class WorkbenchSessionsTest {
         AssistantSession second = sessions.ensure(composition.id);
         assertNotEquals(first.getId(), second.getId());
         assertTrue(second.getEventHistory().stream()
-                .anyMatch(e -> "build me a triage workflow".equals(e.data().path("content").asText())));
+                .anyMatch(e -> "build me a triage workflow".equals(e.data().path("content").asString())));
         assertFalse(Files.exists(AssistantSessionManager.sessionDirectory(first.getId())));
         String recap = sessions.takeRecap(composition.id);
         assertNotNull(recap);
@@ -199,11 +199,11 @@ class WorkbenchSessionsTest {
         assertTrue(recap.contains("build me a triage workflow"), recap);
         assertNull(sessions.takeRecap(composition.id));
         String welcome = first.getEventHistory().stream()
-                .filter(e -> "assistant_text".equals(e.type())).map(e -> e.data().path("text").asText())
+                .filter(e -> "assistant_text".equals(e.type())).map(e -> e.data().path("text").asString())
                 .findFirst().orElse(null);
         if (welcome != null) {
             long count = second.getEventHistory().stream()
-                    .filter(e -> welcome.equals(e.data().path("text").asText())).count();
+                    .filter(e -> welcome.equals(e.data().path("text").asString())).count();
             assertTrue(count <= 1, "welcome message repeated " + count + " times");
         }
     }

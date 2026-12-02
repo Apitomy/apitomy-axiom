@@ -1,8 +1,7 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.ExpressionsResource;
 import io.apitomy.axiom.api.beans.ExpressionEvaluateRequest;
 import io.apitomy.axiom.api.beans.ExpressionEvaluateResult;
@@ -13,6 +12,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+import tools.jackson.core.JacksonException;
 
 import java.util.Map;
 
@@ -48,7 +48,7 @@ public class ExpressionsResourceImpl implements ExpressionsResource {
         if (result.ok() && result.value() != null) {
             try {
                 bean.setValueJson(mapper.writeValueAsString(result.value()));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException(e);
             }
             bean.setValueType(valueType(result.value()));

@@ -1,5 +1,6 @@
 package io.apitomy.axiom.app.composition;
 
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.AssistantSession;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.CompositionEntity;
@@ -141,7 +142,7 @@ class CompositionTurnsResourceTest {
         String revision = given().header("X-Axiom-Session-Token", "good")
                 .get(BASE + "/{id}/agent/composition", compositionId).then().extract().path("workflowRevision");
         String turnId = turns.start(compositionId, "rename", List.of(), List.of());
-        turns.applyChangeSet(compositionId, new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(Map.of(
+        turns.applyChangeSet(compositionId, new JsonMapper().valueToTree(Map.of(
                 "id", "cs1", "baseRevision", revision, "author", "agent:axiom-workbench", "summary", "rename",
                 "ops", List.of(Map.of("op", "updateNode", "id", "start-1", "patch", Map.of("name", "Begin"))))));
         turns.onSessionEvent(new WorkbenchSessionEvent(compositionId, WorkbenchSessionEvent.Kind.TURN_COMPLETE, null));

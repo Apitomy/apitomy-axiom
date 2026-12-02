@@ -1,10 +1,12 @@
 package io.apitomy.axiom.agents.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -26,7 +28,7 @@ import java.util.Map;
 public class OpenCodeClient {
 
     private static final Logger LOG = Logger.getLogger(OpenCodeClient.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private final String baseUrl;
     private final HttpClient httpClient;
@@ -141,7 +143,7 @@ public class OpenCodeClient {
         }
 
         JsonNode result = MAPPER.readTree(response.body());
-        return result.path("id").asText();
+        return result.path("id").asString();
     }
 
     /**
@@ -352,7 +354,7 @@ public class OpenCodeClient {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200) {
                 JsonNode body = MAPPER.readTree(response.body());
-                return body.path("version").asText("unknown");
+                return body.path("version").asString("unknown");
             }
         } catch (Exception e) {
             // ignore
@@ -405,22 +407,22 @@ public class OpenCodeClient {
         try {
             JsonNode node = MAPPER.readTree(body);
             JsonNode data = node.path("data");
-            String message = data.path("message").asText(null);
+            String message = data.path("message").asString(null);
             if (message == null) {
                 return body;
             }
             StringBuilder sb = new StringBuilder();
-            String name = node.path("name").asText(null);
+            String name = node.path("name").asString(null);
             if (name != null) {
                 sb.append(name).append(": ");
             }
             sb.append(message);
-            String ref = data.path("ref").asText(null);
+            String ref = data.path("ref").asString(null);
             if (ref != null) {
                 sb.append(" (ref: ").append(ref).append(')');
             }
             return sb.toString();
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return body;
         }
     }

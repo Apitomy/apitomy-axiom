@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.api.beans.PackExportRequest;
 import io.apitomy.axiom.app.validation.ConfigValidationException;
 import io.apitomy.axiom.core.entities.ActionTypeEntity;
@@ -109,7 +109,7 @@ class ConfigPackApplyTest {
         });
         JsonNode item = QuarkusTransaction.requiringNew().call(() ->
                 importExportService.serializeActionType(ActionTypeEntity.findById(id)));
-        assertEquals("github", item.path("mcpServers").get(0).asText());
+        assertEquals("github", item.path("mcpServers").get(0).asString());
         QuarkusTransaction.requiringNew().run(() -> ActionTypeEntity.deleteById(id));
 
         ObjectNode pack = mapper.createObjectNode();
@@ -262,8 +262,8 @@ class ConfigPackApplyTest {
             return importExportService.exportPack(request);
         });
         JsonNode exportedType = exported.path("actionTypes").get(0);
-        assertEquals("node", exportedType.path("executionMode").asText());
-        assertEquals(code, exportedType.path("codeTemplate").asText());
+        assertEquals("node", exportedType.path("executionMode").asString());
+        assertEquals(code, exportedType.path("codeTemplate").asString());
     }
 
     private Integer currentVersion(String name) {

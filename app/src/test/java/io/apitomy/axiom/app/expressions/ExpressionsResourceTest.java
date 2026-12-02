@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.expressions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
@@ -48,11 +49,11 @@ class ExpressionsResourceTest {
     /** The contract's scope enum lists exactly the service's scopes, in order. */
     @Test
     void contractListsEveryScope() throws Exception {
-        JsonNode contract = new ObjectMapper().readTree(
+        JsonNode contract = new JsonMapper().readTree(
                 Files.readAllBytes(Path.of("../common/api/src/main/resources/openapi.json")));
         List<String> listed = new ArrayList<>();
         contract.at("/components/schemas/ExpressionEvaluateRequest/properties/scope/enum")
-                .forEach(n -> listed.add(n.asText()));
+                .forEach(n -> listed.add(n.asString()));
         List<String> expected = Arrays.stream(ExpressionService.Scope.values())
                 .map(ExpressionService.Scope::jsonName).toList();
         assertEquals(expected, listed);

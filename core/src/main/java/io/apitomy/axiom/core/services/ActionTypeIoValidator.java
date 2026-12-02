@@ -1,6 +1,7 @@
 package io.apitomy.axiom.core.services;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.entities.ActionTypeField;
 
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ import java.util.Map;
  */
 public final class ActionTypeIoValidator {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new JsonMapper();
 
     private ActionTypeIoValidator() {
     }
@@ -119,7 +120,7 @@ public final class ActionTypeIoValidator {
                 return false;
             }
             try {
-                com.fasterxml.jackson.databind.JsonNode node = OBJECT_MAPPER.readTree(trimmed);
+                tools.jackson.databind.JsonNode node = OBJECT_MAPPER.readTree(trimmed);
                 return node != null && (node.isObject() || node.isArray());
             } catch (Exception e) {
                 return false;

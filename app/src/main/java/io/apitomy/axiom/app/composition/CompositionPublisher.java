@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.ImportExportService;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.app.validation.ConfigProblem;
@@ -203,7 +203,7 @@ public class CompositionPublisher {
         packItem.remove("enabled");
         packItem.remove("processEventsFrom");
         EventSubscriptionEntity existing = EventSubscriptionEntity.<EventSubscriptionEntity>find("name",
-                packItem.path("name").asText()).firstResult();
+                packItem.path("name").asString()).firstResult();
         if (existing == null) {
             packItem.put("enabled", false);
             return;

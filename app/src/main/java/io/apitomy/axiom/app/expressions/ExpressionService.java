@@ -1,9 +1,9 @@
 package io.apitomy.axiom.app.expressions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.BooleanNode;
-import com.fasterxml.jackson.databind.node.NullNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.BooleanNode;
+import tools.jackson.databind.node.NullNode;
 import io.apitomy.axiom.app.EventStreamOrchestrator;
 import io.apitomy.axiom.app.StandardInputs;
 import io.apitomy.axiom.app.WorkflowEventMapper;

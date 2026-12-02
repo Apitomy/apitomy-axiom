@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CompositionItemsTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @Test
     void supportedTypesAreWorkflowActionTypeAndTool() {
@@ -33,9 +34,9 @@ class CompositionItemsTest {
     @Test
     void blankWorkflowHasStartAndEnd() {
         ObjectNode workflow = CompositionItems.blank(ConfigItemType.WORKFLOW, "wf", MAPPER);
-        assertEquals("wf", workflow.path("name").asText());
+        assertEquals("wf", workflow.path("name").asString());
         assertEquals(2, workflow.path("nodes").size());
-        assertEquals("start", workflow.path("nodes").get(0).path("type").asText());
+        assertEquals("start", workflow.path("nodes").get(0).path("type").asString());
         assertTrue(CompositionItems.revisionOf(workflow).startsWith("sha256:"));
     }
 
@@ -43,18 +44,18 @@ class CompositionItemsTest {
     void blankActionTypeAndToolCarryTheirName() {
         assertEquals("at", CompositionItems.nameOf(CompositionItems.blank(ConfigItemType.ACTION_TYPE, "at", MAPPER)));
         assertEquals("node", CompositionItems.blank(ConfigItemType.ACTION_TYPE, "at", MAPPER)
-                .path("executionMode").asText());
+                .path("executionMode").asString());
         assertEquals("t", CompositionItems.nameOf(CompositionItems.blank(ConfigItemType.TOOL, "t", MAPPER)));
     }
 
     @Test
     void blankActionTypeUsesTheRequestedExecutionMode() {
         ObjectNode agent = CompositionItems.blank(ConfigItemType.ACTION_TYPE, "a", "agent", MAPPER);
-        assertEquals("agent", agent.path("executionMode").asText());
+        assertEquals("agent", agent.path("executionMode").asString());
         assertTrue(agent.has("promptTemplate"));
         ObjectNode script = CompositionItems.blank(ConfigItemType.ACTION_TYPE, "s", "script", MAPPER);
-        assertEquals("script", script.path("executionMode").asText());
-        assertTrue(script.path("scriptTemplate").asText().startsWith("#!/usr/bin/env bash"));
+        assertEquals("script", script.path("executionMode").asString());
+        assertTrue(script.path("scriptTemplate").asString().startsWith("#!/usr/bin/env bash"));
         ObjectNode node = CompositionItems.blank(ConfigItemType.ACTION_TYPE, "n", "node", MAPPER);
         assertTrue(node.has("codeTemplate"));
     }
@@ -70,8 +71,8 @@ class CompositionItemsTest {
     void workflowPackItemWrapsTheDocument() throws Exception {
         JsonNode doc = MAPPER.readTree("{\"id\":\"w\",\"name\":\"Doc name\",\"description\":\"d\",\"nodes\":[],\"edges\":[]}");
         ObjectNode item = CompositionItems.toPackItem(ConfigItemType.WORKFLOW, "wf-def", doc, MAPPER);
-        assertEquals("wf-def", item.path("name").asText());
-        assertEquals("d", item.path("description").asText());
+        assertEquals("wf-def", item.path("name").asString());
+        assertEquals("d", item.path("description").asString());
         assertEquals(doc, item.path("content"));
         assertEquals("workflowDefinitions", CompositionItems.packArray(ConfigItemType.WORKFLOW));
     }
@@ -109,10 +110,10 @@ class CompositionItemsTest {
     void subscriptionIsSupportedWithABlankItemAndPackArray() {
         assertEquals(ConfigItemType.SUBSCRIPTION, CompositionItems.supportedType("subscription"));
         assertEquals("subscriptions", CompositionItems.packArray(ConfigItemType.SUBSCRIPTION));
-        ObjectNode blank = CompositionItems.blank(ConfigItemType.SUBSCRIPTION, "on-pr", new ObjectMapper());
-        assertEquals("on-pr", blank.path("name").asText());
-        assertEquals("", blank.path("description").asText());
-        assertEquals("", blank.path("filterExpression").asText());
+        ObjectNode blank = CompositionItems.blank(ConfigItemType.SUBSCRIPTION, "on-pr", new JsonMapper());
+        assertEquals("on-pr", blank.path("name").asString());
+        assertEquals("", blank.path("description").asString());
+        assertEquals("", blank.path("filterExpression").asString());
         assertTrue(blank.path("routing").isArray());
         assertEquals(0, blank.path("routing").size());
         assertFalse(blank.has("enabled"));
@@ -121,7 +122,7 @@ class CompositionItemsTest {
 
     @Test
     void referencedWorkflowsAreTheCreateWorkflowNames() throws Exception {
-        JsonNode sub = new ObjectMapper().readTree("""
+        JsonNode sub = new JsonMapper().readTree("""
             {"name": "s", "routing": [
               {"type": "create-workflow", "workflowDefinitionName": "wf-a"},
               {"type": "workflow-dispatch"},

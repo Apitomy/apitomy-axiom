@@ -1,8 +1,8 @@
 package io.apitomy.axiom.app.composition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.validation.ConfigItemType;
 import io.apitomy.axiom.core.entities.CompositionEntity;
 import io.apitomy.axiom.core.entities.CompositionItemEntity;
@@ -116,20 +116,20 @@ class CompositionTurnsTest {
         assertEquals("stale", stale.error().code());
         CompositionTurns.ChangeSetOutcome second = turns.applyChangeSet(composition.id, renameStart(first.contentRevision(), "Go"));
         assertTrue(second.applied());
-        assertEquals("Go", turns.currentWorkflow(composition.id).path("nodes").get(0).path("name").asText());
+        assertEquals("Go", turns.currentWorkflow(composition.id).path("nodes").get(0).path("name").asString());
 
         turns.onSessionEvent(new WorkbenchSessionEvent(composition.id, WorkbenchSessionEvent.Kind.TURN_COMPLETE, null));
         CompositionEntity saved = reload(composition.id);
         assertEquals(CompositionEntity.TURN_IDLE, saved.turnState);
         assertEquals(turnId, saved.pendingTurnId);
         JsonNode pending = mapper.readTree(saved.pendingChangeSet);
-        assertEquals(base, pending.path("baseRevision").asText());
-        assertEquals(turnId, pending.path("id").asText());
-        assertEquals("agent:axiom-workbench", pending.path("author").asText());
+        assertEquals(base, pending.path("baseRevision").asString());
+        assertEquals(turnId, pending.path("id").asString());
+        assertEquals("agent:axiom-workbench", pending.path("author").asString());
         assertEquals(2, pending.path("ops").size());
         // Only the editor commits workflow change sets: the saved draft is unchanged by the turn.
         assertEquals("Start", service.contentOf(service.items(composition.id).get(0))
-                .path("nodes").get(0).path("name").asText());
+                .path("nodes").get(0).path("name").asString());
     }
 
     @Test

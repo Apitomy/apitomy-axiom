@@ -1,13 +1,14 @@
 package io.apitomy.axiom.events.jira.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.events.core.ApiResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -260,7 +261,7 @@ public class JiraEventsApiClient {
                 return ApiResult.httpError(response.statusCode(),
                         "POST", url, jsonBody, responseBody);
             }
-        } catch (IOException | InterruptedException e) {
+        } catch ( JacksonException |IOException | InterruptedException e) {
             LOG.errorf(e, "Failed to call Jira API: %s", url);
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -290,7 +291,7 @@ public class JiraEventsApiClient {
                 return ApiResult.httpError(response.statusCode(),
                         "GET", url, null, responseBody);
             }
-        } catch (IOException | InterruptedException e) {
+        } catch ( JacksonException |IOException | InterruptedException e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }

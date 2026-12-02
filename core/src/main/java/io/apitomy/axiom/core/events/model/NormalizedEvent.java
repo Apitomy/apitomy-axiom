@@ -1,7 +1,7 @@
 package io.apitomy.axiom.core.events.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.apitomy.axiom.core.events.model.payloads.EventPayload;
 
 /**

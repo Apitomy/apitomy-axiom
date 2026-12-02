@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.EngineInfo;
 import io.apitomy.axiom.api.beans.Features;
 import io.apitomy.axiom.api.beans.HealthCheck;

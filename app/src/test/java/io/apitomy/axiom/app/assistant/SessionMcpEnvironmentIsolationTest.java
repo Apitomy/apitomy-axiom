@@ -1,6 +1,6 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.app.McpTestSupport;
 import io.apitomy.axiom.app.mcp.McpServerDefinition;
 import io.apitomy.axiom.core.entities.McpServerEntity;

@@ -1,7 +1,8 @@
 package io.apitomy.axiom.core.events.schema;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.core.events.model.Actor;
 import io.apitomy.axiom.core.events.model.EventType;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EventSchemaRegistryTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static EventSchemaRegistry registry;
 
     @BeforeAll
@@ -48,9 +49,9 @@ class EventSchemaRegistryTest {
     @Test
     void assembledSchemaIsSelfContained() {
         JsonNode schema = registry.schemaFor("issue.closed").orElseThrow();
-        assertEquals("issue.closed", schema.path("title").asText());
-        assertEquals("issue.closed", schema.at("/properties/type/const").asText());
-        assertEquals("issue.closed", schema.at("/properties/payload/properties/type/const").asText());
+        assertEquals("issue.closed", schema.path("title").asString());
+        assertEquals("issue.closed", schema.at("/properties/type/const").asString());
+        assertEquals("issue.closed", schema.at("/properties/payload/properties/type/const").asString());
         assertTrue(schema.at("/$defs/NormalizedIssue").isObject());
     }
 
@@ -67,7 +68,7 @@ class EventSchemaRegistryTest {
     @Test
     void sourceDataIsNotValidated() {
         NormalizedEvent base = closedEvent("closed", "2026-10-21T14:53:07.835Z");
-        com.fasterxml.jackson.databind.node.ArrayNode mixed = MAPPER.createArrayNode();
+        tools.jackson.databind.node.ArrayNode mixed = MAPPER.createArrayNode();
         mixed.add(1);
         mixed.add("x");
         mixed.addObject().putNull("a");
@@ -94,8 +95,8 @@ class EventSchemaRegistryTest {
 
     @Test
     void schemaForReturnsACopy() {
-        ((com.fasterxml.jackson.databind.node.ObjectNode) registry.schemaFor("push").orElseThrow())
+        ((tools.jackson.databind.node.ObjectNode) registry.schemaFor("push").orElseThrow())
                 .put("title", "changed");
-        assertEquals("push", registry.schemaFor("push").orElseThrow().path("title").asText());
+        assertEquals("push", registry.schemaFor("push").orElseThrow().path("title").asString());
     }
 }

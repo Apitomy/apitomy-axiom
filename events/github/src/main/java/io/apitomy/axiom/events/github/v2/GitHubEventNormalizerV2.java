@@ -1,8 +1,8 @@
 package io.apitomy.axiom.events.github.v2;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.events.model.Actor;
 import io.apitomy.axiom.core.events.model.Change;
 import io.apitomy.axiom.core.events.model.Commit;
@@ -342,7 +342,7 @@ public class GitHubEventNormalizerV2 {
      */
     public boolean isSupportedPullRequestEvent(JsonNode event) {
         String action = textOrNull(event.path("payload"), "action");
-        return switch (event.path("type").asText("")) {
+        return switch (event.path("type").asString("")) {
             case "PullRequestEvent" -> PR_ACTIONS.contains(action);
             case "PullRequestReviewEvent" -> PR_REVIEW_ACTIONS.contains(action);
             case "PullRequestReviewCommentEvent" -> PR_REVIEW_COMMENT_ACTIONS.contains(action);
@@ -662,7 +662,7 @@ public class GitHubEventNormalizerV2 {
             return null;
         }
         // GitHub changes object has field names as keys, each with {from: "old value"}
-        var fields = changes.fieldNames();
+        var fields = changes.propertyNames().iterator();
         if (fields.hasNext()) {
             String field = fields.next();
             String from = textOrNull(changes.path(field), "from");
@@ -727,7 +727,7 @@ public class GitHubEventNormalizerV2 {
         if (value.isMissingNode() || value.isNull()) {
             return null;
         }
-        return value.asText();
+        return value.asString();
     }
 
     /**

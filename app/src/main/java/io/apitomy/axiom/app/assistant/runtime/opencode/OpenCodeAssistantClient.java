@@ -1,9 +1,11 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -32,7 +34,7 @@ import java.util.function.Consumer;
  */
 public final class OpenCodeAssistantClient {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final Duration COMMAND_TIMEOUT = Duration.ofMinutes(10);
 
     private final String baseUrl;
@@ -109,8 +111,8 @@ public final class OpenCodeAssistantClient {
                 return new HealthStatus(false, null);
             }
             JsonNode body = MAPPER.readTree(response.body());
-            return new HealthStatus(body.path("healthy").asBoolean(false), body.path("version").asText(null));
-        } catch (IOException e) {
+            return new HealthStatus(body.path("healthy").asBoolean(false), body.path("version").asString(null));
+        } catch (JacksonException | IOException e) {
             return new HealthStatus(false, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -130,7 +132,7 @@ public final class OpenCodeAssistantClient {
             body.put("title", title);
         }
         JsonNode response = postJson("/session", body, 201, 200);
-        return response.path("id").asText();
+        return response.path("id").asString();
     }
 
     /**
@@ -280,13 +282,13 @@ public final class OpenCodeAssistantClient {
     public Map<String, McpServerStatus> mcpStatus() {
         JsonNode body = getJson("/mcp");
         Map<String, McpServerStatus> statuses = new LinkedHashMap<>();
-        Iterator<Map.Entry<String, JsonNode>> fields = body.fields();
+        Iterator<Map.Entry<String, JsonNode>> fields = body.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
             JsonNode value = field.getValue();
             statuses.put(field.getKey(), new McpServerStatus(
-                    value.path("status").asText(""),
-                    value.hasNonNull("error") ? value.path("error").asText() : null));
+                    value.path("status").asString(""),
+                    value.hasNonNull("error") ? value.path("error").asString() : null));
         }
         return statuses;
     }
@@ -305,17 +307,17 @@ public final class OpenCodeAssistantClient {
         }
         Map<String, Set<String>> models = new LinkedHashMap<>();
         for (JsonNode provider : providers) {
-            String providerId = provider.path("id").asText("");
+            String providerId = provider.path("id").asString("");
             if (providerId.isBlank()) {
                 continue;
             }
             Set<String> modelIds = new LinkedHashSet<>();
             JsonNode providerModels = provider.path("models");
             if (providerModels.isObject()) {
-                providerModels.fieldNames().forEachRemaining(modelIds::add);
+                providerModels.propertyNames().iterator().forEachRemaining(modelIds::add);
             } else if (providerModels.isArray()) {
                 for (JsonNode providerModel : providerModels) {
-                    String modelId = providerModel.path("id").asText("");
+                    String modelId = providerModel.path("id").asString("");
                     if (!modelId.isBlank()) {
                         modelIds.add(modelId);
                     }
@@ -326,9 +328,9 @@ public final class OpenCodeAssistantClient {
         Map<String, String> defaults = new LinkedHashMap<>();
         JsonNode defaultNode = body.path("default");
         if (defaultNode.isObject()) {
-            defaultNode.fields().forEachRemaining(field -> {
-                if (field.getValue().isTextual()) {
-                    defaults.put(field.getKey(), field.getValue().asText());
+            defaultNode.properties().iterator().forEachRemaining(field -> {
+                if (field.getValue().isString()) {
+                    defaults.put(field.getKey(), field.getValue().asString());
                 }
             });
         }
@@ -348,7 +350,7 @@ public final class OpenCodeAssistantClient {
         }
         List<String> names = new ArrayList<>();
         for (JsonNode command : body) {
-            String name = command.path("name").asText("");
+            String name = command.path("name").asString("");
             if (!name.isBlank()) {
                 names.add(name);
             }
@@ -369,8 +371,8 @@ public final class OpenCodeAssistantClient {
         }
         List<String> ids = new ArrayList<>();
         for (JsonNode id : body) {
-            if (id.isTextual() && !id.asText().isBlank()) {
-                ids.add(id.asText());
+            if (id.isString() && !id.asString().isBlank()) {
+                ids.add(id.asString());
             }
         }
         return List.copyOf(ids);
@@ -609,7 +611,7 @@ public final class OpenCodeAssistantClient {
                         "OpenCode request failed: " + path + " -> HTTP " + response.statusCode());
             }
             return MAPPER.readTree(response.body());
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             throw new IllegalStateException("OpenCode request failed: " + path, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -641,7 +643,7 @@ public final class OpenCodeAssistantClient {
                 }
             }
             throw new IllegalStateException("OpenCode request failed: " + path + " -> HTTP " + statusCode);
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             throw new IllegalStateException("OpenCode request failed: " + path, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

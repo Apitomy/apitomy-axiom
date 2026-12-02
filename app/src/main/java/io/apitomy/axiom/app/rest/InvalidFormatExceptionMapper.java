@@ -1,11 +1,11 @@
 package io.apitomy.axiom.app.rest;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.InvalidFormatException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import tools.jackson.databind.DatabindException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,17 +72,17 @@ public class InvalidFormatExceptionMapper implements ExceptionMapper<InvalidForm
      * @return the dotted path to the offending property, or {@code null}
      */
     private static String pathOf(InvalidFormatException exception) {
-        List<JsonMappingException.Reference> path = exception.getPath();
+        List<DatabindException.Reference> path = exception.getPath();
         if (path == null || path.isEmpty()) {
             return null;
         }
         StringBuilder sb = new StringBuilder();
-        for (JsonMappingException.Reference ref : path) {
-            if (ref.getFieldName() != null) {
+        for (DatabindException.Reference ref : path) {
+            if (ref.getPropertyName() != null) {
                 if (sb.length() > 0) {
                     sb.append(".");
                 }
-                sb.append(ref.getFieldName());
+                sb.append(ref.getPropertyName());
             } else if (ref.getIndex() >= 0) {
                 sb.append("[").append(ref.getIndex()).append("]");
             }

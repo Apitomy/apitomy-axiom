@@ -1,7 +1,8 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HistoryJournalTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     private static SseEvent event(String type, String text) {
         ObjectNode data = MAPPER.createObjectNode();
@@ -40,7 +41,7 @@ class HistoryJournalTest {
         List<SseEvent> loaded = HistoryJournal.load(file, MAPPER);
         assertEquals(2, loaded.size());
         assertEquals("assistant_text", loaded.get(1).type());
-        assertEquals("hello\nthere", loaded.get(1).data().path("text").asText());
+        assertEquals("hello\nthere", loaded.get(1).data().path("text").asString());
     }
 
     @Test
@@ -86,7 +87,7 @@ class HistoryJournalTest {
         journal.flush();
         List<SseEvent> loaded = HistoryJournal.load(file, MAPPER);
         assertEquals(200, loaded.size());
-        assertEquals("m199", loaded.get(199).data().path("text").asText());
+        assertEquals("m199", loaded.get(199).data().path("text").asString());
         journal.close();
         journal.close();
     }

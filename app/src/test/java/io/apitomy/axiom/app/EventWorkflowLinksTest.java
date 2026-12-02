@@ -1,7 +1,7 @@
 package io.apitomy.axiom.app;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.EventProcessingLedgerEntity;
 import io.apitomy.axiom.core.entities.EventSubscriptionEntity;
 import io.apitomy.axiom.core.entities.SubjectEntity;
@@ -112,7 +112,7 @@ class EventWorkflowLinksTest {
         assertEquals(run.traceId, outcome.traceId);
         // The stream event ID is in the run's context
         JsonNode context = objectMapper.readTree(run.instanceState).path("context");
-        assertEquals(eventId.toString(), context.path("event").path("id").asText());
+        assertEquals(eventId.toString(), context.path("event").path("id").asString());
 
         // API exposes the trigger fields and the item's trace
         given()

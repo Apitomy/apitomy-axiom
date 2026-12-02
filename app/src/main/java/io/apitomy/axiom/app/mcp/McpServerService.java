@@ -1,7 +1,6 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.api.beans.NewMcpServer;
 import io.apitomy.axiom.core.entities.McpServerEntity;
 import io.apitomy.axiom.core.entities.SecretEntity;
@@ -11,6 +10,7 @@ import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.net.URI;
 import java.time.Duration;
@@ -192,14 +192,14 @@ public class McpServerService {
         }
         try {
             java.util.Map<String, String> map = objectMapper.readValue(json,
-                    new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, String>>() { });
+                    new tools.jackson.core.type.TypeReference<java.util.Map<String, String>>() { });
             map.values().stream().filter(java.util.Objects::nonNull).forEach(value -> {
                 java.util.regex.Matcher m = SECRET_REF.matcher(value);
                 while (m.find()) {
                     names.add(m.group(1));
                 }
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             // Malformed JSON is reported elsewhere; no secret warnings.
         }
     }
@@ -325,8 +325,8 @@ public class McpServerService {
         }
         try {
             return objectMapper.readValue(entity.discoveredTools,
-                    new com.fasterxml.jackson.core.type.TypeReference<List<McpConnectionTester.ToolInfo>>() { });
-        } catch (JsonProcessingException e) {
+                    new tools.jackson.core.type.TypeReference<List<McpConnectionTester.ToolInfo>>() { });
+        } catch (JacksonException e) {
             return List.of();
         }
     }
@@ -409,7 +409,7 @@ public class McpServerService {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize MCP server field", e);
         }
     }

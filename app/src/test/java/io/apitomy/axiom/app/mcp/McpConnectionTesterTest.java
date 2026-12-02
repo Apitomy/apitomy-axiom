@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app.mcp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -30,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class McpConnectionTesterTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private final McpConnectionTester tester = new McpConnectionTester(MAPPER);
     private HttpServer http;
 
@@ -99,7 +100,7 @@ class McpConnectionTesterTest {
                 respond(exchange, 202, "text/plain", "");
                 return;
             }
-            String method = msg.path("method").asText();
+            String method = msg.path("method").asString();
             if (!"initialize".equals(method)
                     && !"sess-1".equals(exchange.getRequestHeaders().getFirst("Mcp-Session-Id"))) {
                 respond(exchange, 400, "text/plain", "missing session");
@@ -198,7 +199,7 @@ class McpConnectionTesterTest {
             }
             ObjectNode reply = MAPPER.createObjectNode().put("jsonrpc", "2.0");
             reply.set("id", msg.get("id"));
-            if ("initialize".equals(msg.path("method").asText())) {
+            if ("initialize".equals(msg.path("method").asString())) {
                 reply.putObject("result").put("protocolVersion", "2024-11-05")
                         .putObject("serverInfo").put("name", "fake-sse").put("version", "1");
             } else {

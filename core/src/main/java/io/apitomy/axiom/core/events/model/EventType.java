@@ -1,5 +1,7 @@
 package io.apitomy.axiom.core.events.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 /**
  * All normalized event types produced by event sources.
  */
@@ -43,6 +45,7 @@ public enum EventType {
 
     private final String value;
 
+    @JsonCreator
     EventType(String value) {
         this.value = value;
     }
@@ -63,7 +66,7 @@ public enum EventType {
      * @return the matching EventType
      * @throws IllegalArgumentException if no match is found
      */
-    @com.fasterxml.jackson.annotation.JsonCreator
+    @JsonCreator
     public static EventType fromString(String value) {
         for (EventType type : values()) {
             if (type.value.equals(value)) {

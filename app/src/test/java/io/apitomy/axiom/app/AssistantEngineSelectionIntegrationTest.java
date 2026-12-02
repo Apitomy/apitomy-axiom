@@ -204,7 +204,7 @@ class AssistantEngineSelectionIntegrationTest {
 
         @Override
         public void respondToPermission(String permissionId, boolean allow,
-                                        com.fasterxml.jackson.databind.JsonNode toolInput) {
+                                        tools.jackson.databind.JsonNode toolInput) {
             // no-op
         }
 

@@ -1,8 +1,9 @@
 package io.apitomy.axiom.agents.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.agents.spi.Agent;
 import io.apitomy.axiom.agents.spi.AgentCheckResult;
 import io.apitomy.axiom.agents.spi.AgentRequest;
@@ -34,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OpenCodeAgent implements Agent {
 
     private static final Logger LOG = Logger.getLogger(OpenCodeAgent.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
 
     @ConfigProperty(name = "axiom.agent.opencode.server.hostname", defaultValue = "127.0.0.1")
     String hostname;
@@ -362,11 +363,11 @@ public class OpenCodeAgent implements Agent {
      * @return the reported model, or null if none is reported
      */
     static String reportedModel(JsonNode info) {
-        String modelId = info.path("modelID").asText(null);
+        String modelId = info.path("modelID").asString(null);
         if (modelId == null || modelId.isBlank()) {
             return null;
         }
-        String providerId = info.path("providerID").asText(null);
+        String providerId = info.path("providerID").asString(null);
         return providerId == null || providerId.isBlank() ? modelId : providerId + "/" + modelId;
     }
 
@@ -391,10 +392,10 @@ public class OpenCodeAgent implements Agent {
             JsonNode parts = response.path("parts");
             if (parts.isArray()) {
                 for (JsonNode part : parts) {
-                    String type = part.path("type").asText("");
+                    String type = part.path("type").asString("");
                     if ("text".equals(type)) {
                         if (!resultText.isEmpty()) resultText.append("\n");
-                        resultText.append(part.path("text").asText(""));
+                        resultText.append(part.path("text").asString(""));
                     }
                 }
             }

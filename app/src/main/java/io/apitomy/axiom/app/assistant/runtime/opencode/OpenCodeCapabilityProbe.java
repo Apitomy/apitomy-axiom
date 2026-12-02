@@ -1,9 +1,11 @@
 package io.apitomy.axiom.app.assistant.runtime.opencode;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.apitomy.axiom.app.assistant.runtime.SessionCompatibilityException;
 import org.jboss.logging.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -35,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class OpenCodeCapabilityProbe {
 
     private static final Logger LOG = Logger.getLogger(OpenCodeCapabilityProbe.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final Map<String, Result> PASS_CACHE = new ConcurrentHashMap<>();
 
     private final HttpClient httpClient;
@@ -114,7 +116,7 @@ public final class OpenCodeCapabilityProbe {
             }
             JsonNode spec = MAPPER.readTree(response.body());
             return spec != null && spec.isObject() ? spec : null;
-        } catch (IOException e) {
+        } catch (JacksonException | IOException e) {
             return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

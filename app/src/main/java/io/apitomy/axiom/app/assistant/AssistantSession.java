@@ -1,8 +1,9 @@
 package io.apitomy.axiom.app.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.app.assistant.AssistantEventParser.SseEvent;
 import io.apitomy.axiom.app.assistant.runtime.ClaudeInteractiveSessionDriver;
 import io.apitomy.axiom.app.assistant.runtime.InteractiveSessionDriver;
@@ -39,7 +40,7 @@ import java.util.regex.PatternSyntaxException;
 public class AssistantSession {
 
     private static final Logger LOG = Logger.getLogger(AssistantSession.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new JsonMapper();
     private static final String RAW_EVENTS_FILE = "raw-events.jsonl";
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -323,7 +324,7 @@ public class AssistantSession {
      * @throws IOException if the response cannot be written
      */
     public void respondToPermission(String permissionId, boolean allow,
-                                      com.fasterxml.jackson.databind.JsonNode toolInput)
+                                      tools.jackson.databind.JsonNode toolInput)
             throws IOException {
         respondToPermission(permissionId, allow, false, toolInput);
     }
@@ -339,7 +340,7 @@ public class AssistantSession {
      * @throws IOException if the response cannot be written
      */
     public void respondToPermission(String permissionId, boolean allow, boolean always,
-                                      com.fasterxml.jackson.databind.JsonNode toolInput)
+                                      tools.jackson.databind.JsonNode toolInput)
             throws IOException {
         boolean alwaysAllow = allow && always;
         // Record the resolution in event history for replay
@@ -724,7 +725,7 @@ public class AssistantSession {
                 return true;
             }
             String fieldValue = toolInput != null
-                    ? toolInput.path(rule.fieldName()).asText(null) : null;
+                    ? toolInput.path(rule.fieldName()).asString(null) : null;
             if (fieldValue != null && rule.compiledPattern().matcher(fieldValue).find()) {
                 return true;
             }
@@ -734,8 +735,8 @@ public class AssistantSession {
 
     void handleDriverEvent(SseEvent event) {
         if ("subagent_started".equals(event.type())) {
-            String taskId = event.data().path("taskId").asText("");
-            String toolUseId = event.data().path("toolUseId").asText("");
+            String taskId = event.data().path("taskId").asString("");
+            String toolUseId = event.data().path("toolUseId").asString("");
             if (!taskId.isEmpty() && !toolUseId.isEmpty()) {
                 subagentTaskToToolUseId.put(taskId, toolUseId);
             }
@@ -776,9 +777,9 @@ public class AssistantSession {
         if (!"permission_request".equals(event.type())) {
             return false;
         }
-        String toolName = event.data().path("toolName").asText("");
+        String toolName = event.data().path("toolName").asString("");
         JsonNode toolInput = event.data().path("toolInput");
-        String requestId = event.data().path("requestId").asText("");
+        String requestId = event.data().path("requestId").asString("");
 
         // Allow All short-circuit: auto-approve everything except AskUserQuestion,
         // which requires the user to provide answers rather than just approval.
@@ -796,9 +797,9 @@ public class AssistantSession {
 
         // Subagent-scoped allow-all: check subagentToolUseId directly,
         // or resolve agentId (taskId) to toolUseId via the mapping
-        String subagentId = event.data().path("subagentToolUseId").asText("");
+        String subagentId = event.data().path("subagentToolUseId").asString("");
         if (subagentId.isEmpty()) {
-            String agentId = event.data().path("agentId").asText("");
+            String agentId = event.data().path("agentId").asString("");
             if (!agentId.isEmpty()) {
                 subagentId = subagentTaskToToolUseId.getOrDefault(agentId, "");
             }
@@ -875,7 +876,7 @@ public class AssistantSession {
     private SseEvent withSessionCost(SseEvent event) {
         ObjectNode data = event.data() instanceof ObjectNode obj
                 ? obj.deepCopy()
-                : com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+                : tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         data.put("sessionCostUsd", getTotalCostUsd());
         return new SseEvent(event.type(), data);
     }
