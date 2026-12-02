@@ -19,6 +19,7 @@ import {
 } from "../../config/api";
 import { sseClient } from "../../config/sse";
 import { randomThinkingMessage } from "./thinkingMessages";
+import { createPermissionNotifier, type PermissionNotifier } from "./permissionNotifier";
 
 /** Session error names that are informational notices and do not end the current turn. */
 const NON_TERMINAL_SESSION_ERRORS = new Set([
@@ -97,6 +98,12 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
 
     const addMessage = useCallback((msg: Omit<ChatMessage, "id">) => {
         setMessages((prev) => [...prev, { ...msg, id: String(++messageIdCounter) }]);
+    }, []);
+
+    const permissionNotifierRef = useRef<PermissionNotifier>(createPermissionNotifier());
+    useEffect(() => {
+        const notifier: PermissionNotifier = permissionNotifierRef.current;
+        return () => notifier.reset();
     }, []);
 
     useEffect(() => {
@@ -289,32 +296,16 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
                 }
                 setIsProcessing(false);
 
-                if (document.hidden
-                        && "Notification" in window
-                        && Notification.permission === "granted") {
-                    const toolName = data.toolName as string;
-                    let title = "Action required";
-                    let body = `${toolName} needs your approval`;
-                    if (toolName === "ExitPlanMode") {
-                        title = "Plan ready for review";
-                        body = "An assistant plan is waiting for your approval.";
-                    } else if (toolName === "AskUserQuestion") {
-                        title = "Question from assistant";
-                        body = "The assistant is asking you a question.";
-                    }
-                    const notification = new Notification(title, {
-                        body,
-                        tag: `axiom-permission-${data.requestId}`,
-                    });
-                    notification.onclick = () => {
-                        window.focus();
-                        notification.close();
-                    };
+                if (typeof data.requestId === "string" && data.autoApproved !== true) {
+                    permissionNotifierRef.current.request(data.requestId, data.toolName as string);
                 }
                 break;
             }
 
             case "permission_resolved":
+                if (typeof data.permissionId === "string") {
+                    permissionNotifierRef.current.resolve(data.permissionId);
+                }
                 setMessages((prev) => {
                     const match = prev.find((m) => m.permissionId === data.permissionId);
                     if (match?.toolName === "ExitPlanMode") {
@@ -373,6 +364,7 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
                 setSubagentCards(new Map());
                 setBackgroundTaskCards(new Map());
                 pendingSubagentPermissionsRef.current.clear();
+                permissionNotifierRef.current.reset();
                 setIsProcessing(false);
                 break;
 
@@ -604,6 +596,7 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
                 console.log(`[ChatPanel] Processing live ${eventType} idx=${eventIndex} for ${sessionShort}`);
                 lastSeenIndexRef.current = eventIndex;
                 processEvent(eventType, eventData);
+                permissionNotifierRef.current.flush();
             }
         );
 
@@ -639,6 +632,7 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
                         processEvent(event.eventType, event.eventData);
                     }
                     buffer.length = 0;
+                    permissionNotifierRef.current.flush();
                 })
                 .catch((err) => {
                     if (cancelled) return;
@@ -648,6 +642,7 @@ export function AssistantChatPanel({ sessionId, onItemsChanged, onModeChange, on
                         processEvent(event.eventType, event.eventData);
                     }
                     buffer.length = 0;
+                    permissionNotifierRef.current.flush();
                 });
         }
 
