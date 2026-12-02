@@ -27,7 +27,6 @@
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>3.1.9</version>
         </dependency>
         <dependency>
             <groupId>org.eclipse.microprofile.config</groupId>
