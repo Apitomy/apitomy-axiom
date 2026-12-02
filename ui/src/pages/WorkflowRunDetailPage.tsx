@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, type ReactNode } from "react
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
     Breadcrumb, BreadcrumbItem, Button, CodeBlock, CodeBlockCode, Flex, FlexItem, Form, FormGroup, Label,
-    PageSection, Tab, TabTitleText, Tabs, Title,
+    Badge, PageSection, Tab, TabTitleText, Tabs, Title,
 } from "@patternfly/react-core";
 import SyncAltIcon from "@patternfly/react-icons/dist/esm/icons/sync-alt-icon";
 import { WorkflowViewer } from "@apitomy/flow-ui";
@@ -16,8 +16,9 @@ import { ExecutionLogModal } from "../components/ExecutionLogModal";
 import { LabelDisplay } from "../components/LabelDisplay";
 import { EditLabelsModal } from "../components/EditLabelsModal";
 import { RunAiSummaryCard } from "../components/RunAiSummaryCard";
+import { RunInboxPanel } from "../components/RunInboxPanel";
 import {
-    cancelWorkflowRun, fetchSubjectTasks, getWorkflowRun, setWorkflowRunLabels,
+    cancelWorkflowRun, fetchInboxItems, fetchSubjectTasks, getWorkflowRun, setWorkflowRunLabels,
     type Task, type WorkflowInstanceInfo,
 } from "../config/api";
 import { sseClient, type AxiomSseEvent } from "../config/sse";
@@ -40,7 +41,7 @@ function OverviewField({ label, id, children }: { label: string; id: string; chi
     );
 }
 
-/** Shows a single workflow run: diagram (default tab), overview, timeline, trace and lineage. */
+/** Shows a single workflow run: diagram (default tab), overview, timeline, trace, lineage and inbox items. */
 export function WorkflowRunDetailPage() {
     const { runId } = useParams<{ runId: string }>();
     const navigate = useNavigate();
@@ -52,6 +53,7 @@ export function WorkflowRunDetailPage() {
     const [isLabelsOpen, setIsLabelsOpen] = useState(false);
     const [logTaskId, setLogTaskId] = useState<number | null>(null);
     const [tasks, setTasks] = useState<Task[]>([]);
+    const [inboxCount, setInboxCount] = useState(0);
     const effectiveTheme = useEffectiveTheme();
 
     const load = useCallback(() => {
@@ -65,6 +67,23 @@ export function WorkflowRunDetailPage() {
     }, [numericRunId]);
 
     useEffect(() => { load(); }, [load]);
+
+    const loadInboxCount = useCallback(() => {
+        fetchInboxItems(1, 1, { workflowRunId: numericRunId })
+            .then((results) => setInboxCount(results.totalCount))
+            .catch(console.error);
+    }, [numericRunId]);
+
+    useEffect(() => { loadInboxCount(); }, [loadInboxCount]);
+
+    useEffect(() => {
+        const unsubscribe = sseClient.subscribe((event: AxiomSseEvent) => {
+            if (event.type === "inbox-updated") {
+                loadInboxCount();
+            }
+        });
+        return unsubscribe;
+    }, [loadInboxCount]);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -140,6 +159,9 @@ export function WorkflowRunDetailPage() {
                 <Tab eventKey={2} title={<TabTitleText>Timeline</TabTitleText>} />
                 <Tab eventKey={3} title={<TabTitleText>Execution Trace</TabTitleText>} />
                 <Tab eventKey={4} title={<TabTitleText>Lineage</TabTitleText>} />
+                <Tab eventKey={5} title={<TabTitleText>Inbox{inboxCount > 0 && (
+                    <>{" "}<Badge isRead={false}>{inboxCount}</Badge></>
+                )}</TabTitleText>} />
             </Tabs>
 
             <div style={{ paddingTop: "16px" }}>
@@ -240,6 +262,11 @@ export function WorkflowRunDetailPage() {
                 )}
                 {activeTab === 3 && !run.traceId && (
                     <p>No execution trace is available for this run.</p>
+                )}
+
+                {activeTab === 5 && (
+                    <RunInboxPanel runId={numericRunId} onCountChange={setInboxCount}
+                        onCompleted={() => { load(); setRefreshKey((k) => k + 1); }} />
                 )}
 
                 {activeTab === 4 && run.runId != null && (

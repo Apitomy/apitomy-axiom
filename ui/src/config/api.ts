@@ -1654,6 +1654,31 @@ export interface InboxItem {
     createdOn: string;
     eventId?: string;
     traceId?: string;
+    /** What created the item: "user", "workflow" or "subscription". */
+    source?: string;
+    /** The workflow run that created the item, if any. */
+    workflowRunId?: number;
+    /** The workflow node that created the item, if any. */
+    nodeId?: string;
+    /** The workflow definition of the run that created the item, if any. */
+    workflowDefinitionId?: number;
+    /** The workflow definition name of the run that created the item, if any. */
+    workflowName?: string;
+}
+
+/** Filters for {@link fetchInboxItems}; all given filters must match. */
+export interface InboxFilters {
+    /** Subject labels; the item's subject must have all of them. */
+    labels?: string[];
+    /** What created the item: "user" or "workflow". */
+    source?: string;
+    definitionId?: number;
+    workflowRunId?: number;
+    subjectId?: number;
+    /** Exact action type. */
+    actionType?: string;
+    /** Case-insensitive text search over the action type and human context. */
+    search?: string;
 }
 
 export interface InboxCount {
@@ -1661,12 +1686,18 @@ export interface InboxCount {
 }
 
 export async function fetchInboxItems(
-    page = 1, limit = 20, filterLabels?: string
+    page = 1, limit = 20, filters: InboxFilters = {}
 ): Promise<SearchResults<InboxItem>> {
     const params = new URLSearchParams();
     params.set("page", String(page));
     params.set("limit", String(limit));
-    if (filterLabels) params.set("filterLabels", filterLabels);
+    if (filters.labels && filters.labels.length > 0) params.set("filterLabels", filters.labels.join(","));
+    if (filters.source) params.set("source", filters.source);
+    if (filters.definitionId != null) params.set("definitionId", String(filters.definitionId));
+    if (filters.workflowRunId != null) params.set("workflowRunId", String(filters.workflowRunId));
+    if (filters.subjectId != null) params.set("subjectId", String(filters.subjectId));
+    if (filters.actionType) params.set("actionType", filters.actionType);
+    if (filters.search) params.set("search", filters.search);
     const response = await fetch(`${API}/inbox?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch inbox items: ${response.status}`);
     return response.json();

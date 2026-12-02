@@ -1,69 +1,154 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
     Alert,
     AlertActionCloseButton,
     Button,
-    Content,
     EmptyState,
     EmptyStateBody,
-    ExpandableSection,
-    Label,
-    Modal,
-    ModalBody,
-    ModalFooter,
-    ModalHeader,
     PageSection,
     Pagination,
-    Split,
-    SplitItem,
     Title,
     Toolbar,
     ToolbarContent,
     ToolbarItem,
 } from "@patternfly/react-core";
+import {
+    type ChipFilterCriteria,
+    type ChipFilterType,
+    ChipFilterInput,
+    FilterChips,
+} from "@apitomy/common-ui-components";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@patternfly/react-table";
 import SyncAltIcon from "@patternfly/react-icons/dist/esm/icons/sync-alt-icon";
-import ExternalLinkAltIcon from "@patternfly/react-icons/dist/esm/icons/external-link-alt-icon";
-import { AxiomMarkdown } from "../components/AxiomMarkdown";
-import { InboxInputsTable } from "../components/InboxInputsTable";
 import {
+    type InboxFilters,
     type InboxItem,
+    type WorkflowDefinition,
     fetchInboxItems,
     fetchInboxItem,
-    completeInboxItem,
 } from "../config/api";
 import { sseClient, type AxiomSseEvent } from "../config/sse";
 import { FromNow } from "../components/FromNow";
-import { DynamicFormRenderer } from "../components/DynamicFormRenderer";
+import { InboxItemResponseModal, getInboxItemTitle } from "../components/InboxItemResponseModal";
 import { useListUrlState } from "../hooks/useListUrlState";
+import { fetchAllWorkflowDefinitions } from "../utils/workflowDefinitions";
 import type { ListStateConfig } from "../utils/listUrlState";
 
-const LIST_CONFIG: ListStateConfig = { filterTypes: [] };
+/** Options of the Source filter. */
+const SOURCE_OPTIONS = [
+    { value: "workflow", label: "Workflow" },
+    { value: "user", label: "Manual" },
+];
 
+/**
+ * Builds the filter types for the inbox list. When workflow definitions are known, the Workflow filter offers
+ * them as a select (value = definition id, label = name); otherwise it falls back to free text (an id).
+ *
+ * @param definitions the known workflow definitions, or null while they are loading
+ * @returns the filter types
+ */
+export function buildInboxFilterTypes(definitions: WorkflowDefinition[] | null): ChipFilterType[] {
+    return [
+        { value: "search", label: "Title", testId: "inbox-filter-search" },
+        { value: "source", label: "Source", testId: "inbox-filter-source", options: SOURCE_OPTIONS },
+        {
+            value: "workflow", label: "Workflow", testId: "inbox-filter-workflow",
+            options: definitions?.map((d) => ({ value: String(d.id), label: d.name || `Workflow #${d.id}` })),
+        },
+        { value: "run", label: "Run ID", testId: "inbox-filter-run" },
+        { value: "subject", label: "Subject ID", testId: "inbox-filter-subject" },
+        { value: "actionType", label: "Action Type", testId: "inbox-filter-action-type" },
+        { value: "label", label: "Subject Label", testId: "inbox-filter-label" },
+    ];
+}
+
+/** Filter types that can appear several times (each value is an extra condition); the others replace. */
+const MULTI_VALUE_FILTERS: ReadonlySet<string> = new Set<string>(["label"]);
+
+/**
+ * Normalises a filter value typed by the user, or returns null when it is not valid for the filter type.
+ *
+ * @param type the filter type value
+ * @param raw the typed value
+ * @returns the value to filter by, or null
+ */
+export function normalizeInboxFilter(type: string, raw: string): string | null {
+    const value: string = raw.trim();
+    if (!value) {
+        return null;
+    }
+    switch (type) {
+        case "workflow":
+        case "run":
+        case "subject":
+            return /^\d+$/.test(value) ? value : null;
+        case "source":
+            return SOURCE_OPTIONS.some((o) => o.value === value) ? value : null;
+        default:
+            return value;
+    }
+}
+
+/**
+ * Converts the filter chips of the inbox page into API filters.
+ *
+ * @param filters the filter chips
+ * @returns the API filters
+ */
+export function toInboxFilters(filters: ChipFilterCriteria[]): InboxFilters {
+    const valueOf = (type: string): string | undefined =>
+        filters.find((f) => f.filterBy.value === type)?.filterValue;
+    const toNumber = (value: string | undefined): number | undefined =>
+        value === undefined ? undefined : Number(value);
+    return {
+        search: valueOf("search"),
+        source: valueOf("source"),
+        definitionId: toNumber(valueOf("workflow")),
+        workflowRunId: toNumber(valueOf("run")),
+        subjectId: toNumber(valueOf("subject")),
+        actionType: valueOf("actionType"),
+        labels: filters.filter((f) => f.filterBy.value === "label").map((f) => f.filterValue),
+    };
+}
+
+/**
+ * Lists inbox items awaiting human input, filtered using filter chips. Clicking a row opens the response form.
+ */
 export function InboxPage() {
     const [items, setItems] = useState<InboxItem[]>([]);
     const [totalCount, setTotalCount] = useState(0);
-    const { page, perPage, setPage, setPerPage } = useListUrlState(LIST_CONFIG);
     const [loading, setLoading] = useState(true);
-
-    // Detail modal state
+    const [loadedDefinitions, setLoadedDefinitions] = useState<WorkflowDefinition[] | null>(null);
+    const filterTypes: ChipFilterType[] = useMemo(
+        () => buildInboxFilterTypes(loadedDefinitions), [loadedDefinitions]);
+    const listConfig: ListStateConfig = useMemo(
+        () => ({ filterTypes, multiValueFilters: MULTI_VALUE_FILTERS }), [filterTypes]);
+    const { filters, page, perPage, setFilters, setPage, setPerPage } = useListUrlState(listConfig);
     const [selectedItem, setSelectedItem] = useState<InboxItem | null>(null);
-    const [formValues, setFormValues] = useState<Record<string, unknown>>({});
-    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-    const [submitting, setSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        fetchAllWorkflowDefinitions()
+            .then((all) => { if (!cancelled) setLoadedDefinitions(all); })
+            .catch(console.error);
+        return () => { cancelled = true; };
+    }, []);
+
+    const isFiltered: boolean = filters.length > 0;
+    // A stable key so the loader only changes when the effective filters change.
+    const filtersKey: string = JSON.stringify(toInboxFilters(filters));
 
     const loadData = useCallback(() => {
         setLoading(true);
-        fetchInboxItems(page, perPage)
+        fetchInboxItems(page, perPage, JSON.parse(filtersKey) as InboxFilters)
             .then((results) => {
                 setItems(results.items);
                 setTotalCount(results.totalCount);
             })
             .catch(console.error)
             .finally(() => setLoading(false));
-    }, [page, perPage]);
+    }, [page, perPage, filtersKey]);
 
     useEffect(() => { loadData(); }, [loadData]);
 
@@ -79,14 +164,7 @@ export function InboxPage() {
 
     const openDetail = (item: InboxItem) => {
         // Fetch full detail (may include enriched data)
-        fetchInboxItem(item.id)
-            .then((detail) => {
-                setSelectedItem(detail);
-                setFormValues(buildDefaultValues(detail));
-                setFormErrors({});
-                setSubmitError(null);
-            })
-            .catch(console.error);
+        fetchInboxItem(item.id).then(setSelectedItem).catch(console.error);
     };
 
     // Deep link: /inbox?task=<id> opens that task. Unknown or completed ids show a notice instead.
@@ -106,9 +184,6 @@ export function InboxPage() {
                 if (cancelled) return;
                 setDeepLinkError(null);
                 setSelectedItem(detail);
-                setFormValues(buildDefaultValues(detail));
-                setFormErrors({});
-                setSubmitError(null);
             })
             .catch(() => {
                 if (!cancelled) setDeepLinkError(`Task #${id} was not found or no longer needs input.`);
@@ -129,63 +204,33 @@ export function InboxPage() {
     const closeDetail = () => {
         clearDeepLink();
         setSelectedItem(null);
-        setFormValues({});
-        setFormErrors({});
-        setSubmitError(null);
     };
 
-    const validateForm = (): boolean => {
-        const errors: Record<string, string> = {};
-
-        if (!selectedItem?.outputSchema) {
-            const response = formValues["response"];
-            if (!response || (typeof response === "string" && response.trim() === "")) {
-                errors["response"] = "Response is required";
-            }
-        } else {
-            for (const field of selectedItem.outputSchema.fields) {
-                if (field.required) {
-                    const value = formValues[field.name];
-                    if (value === undefined || value === null || value === "") {
-                        errors[field.name] = `${field.label} is required`;
-                    }
-                }
-            }
+    const onAddFilterCriteria = (criteria: ChipFilterCriteria) => {
+        const type: string = criteria.filterBy.value;
+        const value: string | null = normalizeInboxFilter(type, criteria.filterValue);
+        if (value === null) {
+            return;
         }
-
-        setFormErrors(errors);
-        return Object.keys(errors).length === 0;
+        const kept: ChipFilterCriteria[] = MULTI_VALUE_FILTERS.has(type)
+            ? filters.filter((f) => !(f.filterBy.value === type && f.filterValue === value))
+            : filters.filter((f) => f.filterBy.value !== type);
+        const label: string | undefined = criteria.filterBy.options?.find((o) => o.value === value)?.label;
+        setFilters([...kept, label && label !== value
+            ? { filterBy: criteria.filterBy, filterValue: value, filterLabel: label }
+            : { filterBy: criteria.filterBy, filterValue: value }]);
     };
 
-    const handleSubmit = () => {
-        if (!selectedItem) return;
-        if (!validateForm()) return;
-
-        setSubmitting(true);
-        setSubmitError(null);
-
-        completeInboxItem(selectedItem.id, formValues)
-            .then(() => {
-                closeDetail();
-                loadData();
-            })
-            .catch((err) => {
-                setSubmitError(err.message || "Failed to submit response");
-            })
-            .finally(() => setSubmitting(false));
-    };
-
-    const getTitle = (item: InboxItem): string => {
-        return item.humanContext?.title || item.actionType;
-    };
-
-    /** The markdown to show for a task: the body when non-blank, otherwise the description. */
-    const getBodyMarkdown = (item: InboxItem): string | undefined => {
-        const ctx = item.humanContext;
-        if (ctx?.body?.trim()) {
-            return ctx.body;
+    const addFilter = (type: string, value: string) => {
+        const filterBy: ChipFilterType | undefined = filterTypes.find((t) => t.value === type);
+        if (filterBy) {
+            onAddFilterCriteria({ filterBy, filterValue: value });
         }
-        return ctx?.description?.trim() ? ctx.description : undefined;
+    };
+
+    const onRemoveFilterCriteria = (criteria: ChipFilterCriteria) => {
+        setFilters(filters.filter((f) =>
+            !(f.filterBy.value === criteria.filterBy.value && f.filterValue === criteria.filterValue)));
     };
 
     return (
@@ -203,6 +248,9 @@ export function InboxPage() {
             <Toolbar>
                 <ToolbarContent>
                     <ToolbarItem>
+                        <ChipFilterInput filterTypes={filterTypes} onAddCriteria={onAddFilterCriteria} />
+                    </ToolbarItem>
+                    <ToolbarItem>
                         <Button variant="control" aria-label="Refresh" onClick={loadData}>
                             <SyncAltIcon />
                         </Button>
@@ -219,6 +267,16 @@ export function InboxPage() {
                     </ToolbarItem>
                 </ToolbarContent>
             </Toolbar>
+            {isFiltered && (
+                <Toolbar>
+                    <ToolbarContent>
+                        <ToolbarItem>
+                            <FilterChips criteria={filters} onClearAllCriteria={() => setFilters([])}
+                                onRemoveCriteria={onRemoveFilterCriteria} />
+                        </ToolbarItem>
+                    </ToolbarContent>
+                </Toolbar>
+            )}
 
             <div>
                 {loading ? (
@@ -228,8 +286,10 @@ export function InboxPage() {
                 ) : items.length === 0 ? (
                     <EmptyState>
                         <EmptyStateBody>
-                            No tasks need your attention. When AI agents need your input,
-                            tasks will appear here.
+                            {isFiltered
+                                ? "No inbox items match the current filters."
+                                : "No tasks need your attention. When AI agents need your input, "
+                                    + "tasks will appear here."}
                         </EmptyStateBody>
                     </EmptyState>
                 ) : (
@@ -238,20 +298,16 @@ export function InboxPage() {
                             <Tr>
                                 <Th>Title</Th>
                                 <Th>Subject</Th>
-                                <Th>Action Type</Th>
+                                <Th>Workflow</Th>
                                 <Th>Created</Th>
                                 <Th />
                             </Tr>
                         </Thead>
                         <Tbody>
                             {items.map((item) => (
-                                <Tr
-                                    key={item.id}
-                                    isClickable
-                                    onRowClick={() => openDetail(item)}
-                                >
+                                <Tr key={item.id} isClickable onRowClick={() => openDetail(item)}>
                                     <Td>
-                                        <strong>{getTitle(item)}</strong>
+                                        <strong>{getInboxItemTitle(item)}</strong>
                                     </Td>
                                     <Td>
                                         <Link
@@ -261,10 +317,29 @@ export function InboxPage() {
                                             {item.subjectName || `Subject #${item.subjectId}`}
                                         </Link>
                                     </Td>
-                                    <Td>
-                                        <Label isCompact color="orange">
-                                            {item.actionType}
-                                        </Label>
+                                    <Td style={{ whiteSpace: "nowrap" }}>
+                                        {item.workflowRunId != null ? (
+                                            <>
+                                                {item.workflowDefinitionId != null && (
+                                                    <Button variant="link" isInline
+                                                        aria-label={`Filter by workflow: ${item.workflowName}`}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            addFilter("workflow", String(item.workflowDefinitionId));
+                                                        }}>
+                                                        {item.workflowName || `Workflow #${item.workflowDefinitionId}`}
+                                                    </Button>
+                                                )}{" "}
+                                                <Link to={`/runs/${item.workflowRunId}`}
+                                                    onClick={(e) => e.stopPropagation()}>
+                                                    (run #{item.workflowRunId})
+                                                </Link>
+                                            </>
+                                        ) : (
+                                            <span style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
+                                                Manual
+                                            </span>
+                                        )}
                                     </Td>
                                     <Td>
                                         <FromNow date={item.createdOn} />
@@ -288,145 +363,11 @@ export function InboxPage() {
                 )}
             </div>
 
-            {/* Detail / Response Modal */}
-            {selectedItem && (
-                <Modal
-                    isOpen
-                    onClose={closeDetail}
-                    variant="large"
-                >
-                    <ModalHeader title={getTitle(selectedItem)} />
-                    <ModalBody>
-                        {/* Context section */}
-                        {getBodyMarkdown(selectedItem) && (
-                            <AxiomMarkdown style={{ marginBottom: "16px" }}>
-                                {getBodyMarkdown(selectedItem)!}
-                            </AxiomMarkdown>
-                        )}
-
-                        {/* Reference links */}
-                        {selectedItem.humanContext?.references &&
-                            selectedItem.humanContext.references.length > 0 && (
-                            <div style={{ marginBottom: "16px" }}>
-                                <Split hasGutter>
-                                    {selectedItem.humanContext.references.map((ref, i) => (
-                                        <SplitItem key={i}>
-                                            <Button
-                                                variant="link"
-                                                isInline
-                                                component="a"
-                                                href={ref.url}
-                                                target="_blank"
-                                                icon={<ExternalLinkAltIcon />}
-                                                iconPosition="end"
-                                            >
-                                                {ref.label}
-                                            </Button>
-                                        </SplitItem>
-                                    ))}
-                                </Split>
-                            </div>
-                        )}
-
-                        {/* Details */}
-                        {selectedItem.humanContext?.details &&
-                            selectedItem.humanContext.details.length > 0 && (
-                            <div style={{ marginBottom: "16px" }}>
-                                <InboxInputsTable details={selectedItem.humanContext.details} />
-                            </div>
-                        )}
-
-                        {/* Subject info */}
-                        <div style={{ marginBottom: "16px" }}>
-                            <Split hasGutter>
-                                <SplitItem>
-                                    <strong>Subject:</strong>{" "}
-                                    <Link to={`/subjects/${selectedItem.subjectId}`}>
-                                        {selectedItem.subjectName ||
-                                            `Subject #${selectedItem.subjectId}`}
-                                    </Link>
-                                </SplitItem>
-                                <SplitItem>
-                                    <strong>Action Type:</strong>{" "}
-                                    <Label isCompact color="orange">
-                                        {selectedItem.actionType}
-                                    </Label>
-                                </SplitItem>
-                            </Split>
-                        </div>
-
-                        {/* Task input (collapsible) */}
-                        {selectedItem.input && (
-                            <ExpandableSection
-                                toggleText="Input"
-                                style={{ marginBottom: "16px" }}
-                            >
-                                <Content>
-                                    <pre style={{
-                                        whiteSpace: "pre-wrap",
-                                        wordBreak: "break-word",
-                                        fontSize: "0.9em",
-                                        background: "var(--pf-t--global--background--color--secondary--default)",
-                                        padding: "12px",
-                                        borderRadius: "4px",
-                                    }}>
-                                        {selectedItem.input}
-                                    </pre>
-                                </Content>
-                            </ExpandableSection>
-                        )}
-
-                        {/* Response form */}
-                        <Title headingLevel="h3" size="md" style={{ marginBottom: "8px" }}>
-                            Your Response
-                        </Title>
-                        <DynamicFormRenderer
-                            schema={selectedItem.outputSchema}
-                            values={formValues}
-                            onChange={setFormValues}
-                            errors={formErrors}
-                        />
-
-                        {submitError && (
-                            <Alert
-                                variant="danger"
-                                title="Submission failed"
-                                isInline
-                                style={{ marginTop: "16px" }}
-                            >
-                                {submitError}
-                            </Alert>
-                        )}
-                    </ModalBody>
-                    <ModalFooter>
-                        <Button
-                            variant="primary"
-                            onClick={handleSubmit}
-                            isLoading={submitting}
-                            isDisabled={submitting}
-                        >
-                            Submit Response
-                        </Button>
-                        <Button variant="link" onClick={closeDetail} isDisabled={submitting}>
-                            Cancel
-                        </Button>
-                    </ModalFooter>
-                </Modal>
-            )}
+            <InboxItemResponseModal
+                item={selectedItem}
+                onClose={closeDetail}
+                onCompleted={() => { closeDetail(); loadData(); }}
+            />
         </PageSection>
     );
-}
-
-function buildDefaultValues(item: InboxItem): Record<string, unknown> {
-    const values: Record<string, unknown> = {};
-    if (item.outputSchema?.fields) {
-        for (const field of item.outputSchema.fields) {
-            if (field.defaultValue !== undefined && field.defaultValue !== null) {
-                values[field.name] = field.defaultValue;
-            } else if (field.type === "boolean") {
-                values[field.name] = false;
-            }
-        }
-    }
-    return values;
 }

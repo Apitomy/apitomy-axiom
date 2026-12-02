@@ -29,17 +29,15 @@ import BanIcon from "@patternfly/react-icons/dist/esm/icons/ban-icon";
 import QuestionCircleIcon from "@patternfly/react-icons/dist/esm/icons/question-circle-icon";
 import {
     type WorkflowDefinition, type WorkflowRunSummary,
-    fetchWorkflowDefinitions, fetchWorkflowRuns,
+    fetchWorkflowRuns,
 } from "../config/api";
 import { sseClient, type AxiomSseEvent } from "../config/sse";
 import { STATUS_COLORS } from "../components/workflowRun";
 import { ColoredLabel } from "../components/ColoredLabel";
 import { RunAiSummaryHeadline } from "../components/RunAiSummaryCard";
 import { useListUrlState } from "../hooks/useListUrlState";
+import { fetchAllWorkflowDefinitions } from "../utils/workflowDefinitions";
 import type { ListStateConfig } from "../utils/listUrlState";
-
-/** Page size used when loading all workflow definitions for the Workflow filter. */
-const DEFINITION_PAGE_SIZE = 100;
 
 /**
  * Builds the filter types for the runs list. When workflow definitions are known, the Workflow filter offers
@@ -58,18 +56,6 @@ export function buildFilterTypes(definitions: WorkflowDefinition[] | null): Chip
         { value: "subject", label: "Subject ID", testId: "runs-filter-subject" },
         { value: "label", label: "Label", testId: "runs-filter-label" },
     ];
-}
-
-/** Loads every workflow definition, following pagination. */
-async function fetchAllDefinitions(): Promise<WorkflowDefinition[]> {
-    const all: WorkflowDefinition[] = [];
-    for (let page = 1; ; page++) {
-        const results = await fetchWorkflowDefinitions(page, DEFINITION_PAGE_SIZE);
-        all.push(...results.items);
-        if (results.items.length < DEFINITION_PAGE_SIZE || all.length >= results.totalCount) {
-            return all;
-        }
-    }
 }
 
 /** Filter types that can appear several times (each value is an extra condition); the others replace. */
@@ -196,7 +182,7 @@ export function WorkflowRunsPage() {
 
     useEffect(() => {
         let cancelled = false;
-        fetchAllDefinitions()
+        fetchAllWorkflowDefinitions()
             .then((items) => { if (!cancelled) setLoadedDefinitions(items); })
             .catch(console.error);
         return () => { cancelled = true; };

@@ -18,6 +18,8 @@ import io.apitomy.axiom.api.beans.OutputSchemaField;
 import io.apitomy.axiom.api.beans.OutputSchemaFieldOption;
 import io.apitomy.axiom.core.entities.SubjectEntity;
 import io.apitomy.axiom.core.entities.TaskEntity;
+import io.apitomy.axiom.core.entities.WorkflowDefinitionEntity;
+import io.apitomy.axiom.core.entities.WorkflowRunEntity;
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
 import io.smallrye.common.annotation.RunOnVirtualThread;
@@ -36,6 +38,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Implementation of the Inbox REST API. Provides access to human tasks
@@ -47,6 +51,7 @@ public class InboxResourceImpl implements InboxResource {
 
     private static final Logger LOG = Logger.getLogger(InboxResourceImpl.class);
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final Set<String> VALID_SOURCES = Set.of("user", "workflow");
 
     @Inject
     InboxResponseValidator responseValidator;
@@ -59,7 +64,9 @@ public class InboxResourceImpl implements InboxResource {
      */
     @Override
     public InboxSearchResults listInboxItems(BigInteger page, BigInteger limit,
-                                             String filterLabels) {
+                                             String filterLabels, String source, Long definitionId,
+                                             Long workflowRunId, Long subjectId, String actionType,
+                                             String search) {
         int pageNum = page != null ? page.intValue() : 1;
         int pageSize = limit != null ? limit.intValue() : 20;
 
@@ -76,6 +83,35 @@ public class InboxResourceImpl implements InboxResource {
             params.put("labels", labels);
             params.put("labelCount", (long) labels.size());
         }
+        if (source != null && !source.isBlank()) {
+            if (!VALID_SOURCES.contains(source)) {
+                throw new WebApplicationException("Invalid source: " + source, 400);
+            }
+            hql.append(" and createdBy = :source");
+            params.put("source", source);
+        }
+        if (definitionId != null) {
+            hql.append(" and workflowRunId in (SELECT r.id FROM WorkflowRunEntity r"
+                    + " WHERE r.definitionId = :definitionId)");
+            params.put("definitionId", definitionId);
+        }
+        if (workflowRunId != null) {
+            hql.append(" and workflowRunId = :workflowRunId");
+            params.put("workflowRunId", workflowRunId);
+        }
+        if (subjectId != null) {
+            hql.append(" and subjectId = :subjectId");
+            params.put("subjectId", subjectId);
+        }
+        if (actionType != null && !actionType.isBlank()) {
+            hql.append(" and actionType = :actionType");
+            params.put("actionType", actionType.trim());
+        }
+        if (search != null && !search.isBlank()) {
+            hql.append(" and (lower(actionType) like :search escape '\\'"
+                    + " or lower(humanContext) like :search escape '\\')");
+            params.put("search", "%" + escapeLike(search.trim().toLowerCase()) + "%");
+        }
 
         long totalCount = TaskEntity.count(hql.toString(), params);
         List<TaskEntity> taskEntities = TaskEntity.<TaskEntity>find(
@@ -83,20 +119,19 @@ public class InboxResourceImpl implements InboxResource {
                 .page(Page.of(pageNum - 1, pageSize))
                 .list();
 
-        // Batch-fetch subject names to avoid N+1 queries
-        Map<Long, String> subjectNames = new java.util.HashMap<>();
-        for (TaskEntity t : taskEntities) {
-            subjectNames.putIfAbsent(t.subjectId, null);
+        // Batch-fetch subject names and workflow info to avoid N+1 queries
+        Map<Long, String> subjectNames = new HashMap<>();
+        List<Long> subjectIds = taskEntities.stream().map(t -> t.subjectId).distinct().toList();
+        if (!subjectIds.isEmpty()) {
+            SubjectEntity.<SubjectEntity>list("id in ?1", subjectIds)
+                    .forEach(s -> subjectNames.put(s.id, s.name));
         }
-        for (Long pid : subjectNames.keySet()) {
-            SubjectEntity p = SubjectEntity.findById(pid);
-            if (p != null) {
-                subjectNames.put(pid, p.name);
-            }
-        }
+        Map<Long, WorkflowInfo> workflows = loadWorkflowInfo(taskEntities.stream()
+                .map(t -> t.workflowRunId).filter(Objects::nonNull).distinct().toList());
 
         List<InboxItem> items = taskEntities.stream()
-                .map(entity -> toInboxItem(entity, subjectNames.get(entity.subjectId)))
+                .map(entity -> toInboxItem(entity, subjectNames.get(entity.subjectId),
+                        workflows.get(entity.workflowRunId)))
                 .toList();
 
         InboxSearchResults results = new InboxSearchResults();
@@ -166,7 +201,7 @@ public class InboxResourceImpl implements InboxResource {
         // Mark the task as awaiting human input
         taskExecutionService.markTaskAwaitingInput(task.id);
 
-        return toInboxItem(task, subject.name);
+        return toInboxItem(task, subject.name, null);
     }
 
     /**
@@ -183,7 +218,9 @@ public class InboxResourceImpl implements InboxResource {
 
         SubjectEntity subject = SubjectEntity.findById(task.subjectId);
         String subjectName = subject != null ? subject.name : null;
-        return toInboxItem(task, subjectName);
+        WorkflowInfo workflow = task.workflowRunId == null ? null
+                : loadWorkflowInfo(List.of(task.workflowRunId)).get(task.workflowRunId);
+        return toInboxItem(task, subjectName, workflow);
     }
 
     /**
@@ -224,8 +261,49 @@ public class InboxResourceImpl implements InboxResource {
         }
     }
 
-    private InboxItem toInboxItem(TaskEntity entity, String subjectName) {
+    /**
+     * Escapes the LIKE wildcards ({@code %}, {@code _}) and the escape character itself.
+     *
+     * @param value the raw search text
+     * @return the escaped text
+     */
+    static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
+     * Loads the workflow definition id and name of each given workflow run.
+     *
+     * @param runIds the run ids
+     * @return the workflow info, keyed by run id (runs that no longer exist are absent)
+     */
+    private Map<Long, WorkflowInfo> loadWorkflowInfo(List<Long> runIds) {
+        Map<Long, WorkflowInfo> result = new HashMap<>();
+        if (runIds.isEmpty()) {
+            return result;
+        }
+        List<WorkflowRunEntity> runs = WorkflowRunEntity.list("id in ?1", runIds);
+        List<Long> definitionIds = runs.stream().map(r -> r.definitionId).distinct().toList();
+        Map<Long, String> definitionNames = new HashMap<>();
+        WorkflowDefinitionEntity.<WorkflowDefinitionEntity>list("id in ?1", definitionIds)
+                .forEach(d -> definitionNames.put(d.id, d.name));
+        runs.forEach(r -> result.put(r.id, new WorkflowInfo(r.definitionId, definitionNames.get(r.definitionId))));
+        return result;
+    }
+
+    /** The workflow definition a run belongs to. */
+    private record WorkflowInfo(Long definitionId, String definitionName) {
+    }
+
+    private InboxItem toInboxItem(TaskEntity entity, String subjectName, WorkflowInfo workflow) {
         InboxItem item = new InboxItem();
+        item.setSource(entity.createdBy);
+        item.setWorkflowRunId(entity.workflowRunId);
+        item.setNodeId(entity.nodeId);
+        if (workflow != null) {
+            item.setWorkflowDefinitionId(workflow.definitionId());
+            item.setWorkflowName(workflow.definitionName());
+        }
         item.setId(entity.id);
         item.setSubjectId(entity.subjectId);
         item.setActionType(entity.actionType);
