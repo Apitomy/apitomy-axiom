@@ -52,6 +52,13 @@
                 "area/dependencies",
                 "update/patch"
             ]
+        },
+        {
+            "description": "Hold Victory at v37 until @patternfly/react-charts supports a newer major (peer dep ^37)",
+            "matchPackageNames": [
+                "victory-*"
+            ],
+            "allowedVersions": "<38"
         }
     ]
 }
