@@ -3202,6 +3202,67 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Filter by what created the item",
+            "required": false,
+            "schema": {
+              "enum": [
+                "user",
+                "workflow"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "definitionId",
+            "in": "query",
+            "description": "Filter by the workflow definition whose run created the item",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "workflowRunId",
+            "in": "query",
+            "description": "Filter by the workflow run that created the item",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "description": "Filter by subject",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "actionType",
+            "in": "query",
+            "description": "Filter by action type (exact match)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Case-insensitive text search over the action type and the human context (title, description, body)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10445,6 +10506,28 @@
           },
           "traceId": {
             "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "description": "What created the item (user, workflow or subscription)",
+            "type": "string"
+          },
+          "workflowRunId": {
+            "format": "int64",
+            "description": "The workflow run that created the item, if any",
+            "type": "integer"
+          },
+          "nodeId": {
+            "description": "The workflow node that created the item, if any",
+            "type": "string"
+          },
+          "workflowDefinitionId": {
+            "format": "int64",
+            "description": "The workflow definition of the run that created the item, if any",
+            "type": "integer"
+          },
+          "workflowName": {
+            "description": "The name of the workflow definition of the run that created the item, if any",
             "type": "string"
           }
         }

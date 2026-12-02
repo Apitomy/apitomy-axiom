@@ -18,8 +18,7 @@ function InboxWidget({ config, labels, refreshToken }: WidgetProps) {
 
     useEffect(() => {
         let cancelled = false;
-        const labelsParam = labels.length > 0 ? labels.join(",") : undefined;
-        fetchInboxItems(1, maxRows, labelsParam)
+        fetchInboxItems(1, maxRows, { labels })
             .then(result => { if (!cancelled) { setItems(result.items); setError(false); } })
             .catch(() => { if (!cancelled) setError(true); });
         // Inbox items do not carry their workflow run; waiting human-task runs map task id -> run.

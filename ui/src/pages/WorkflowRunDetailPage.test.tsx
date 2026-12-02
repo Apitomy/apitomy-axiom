@@ -13,6 +13,9 @@ vi.mock("../config/api", () => ({
         definitionVersion: 4, startedOn: "2026-10-01T00:00:00Z", labels: [], inputs: {}, workflowContent: null, instance: null,
     }),
     fetchSubjectTasks: vi.fn().mockResolvedValue([]),
+    fetchInboxItems: vi.fn().mockResolvedValue({ items: [], totalCount: 0 }),
+    fetchInboxItem: vi.fn(),
+    completeInboxItem: vi.fn().mockResolvedValue(undefined),
     cancelWorkflowRun: vi.fn(),
     setWorkflowRunLabels: vi.fn(),
     generateWorkflowRunAiSummary: vi.fn(),
@@ -30,7 +33,7 @@ describe("WorkflowRunDetailPage", () => {
             "/runs/7");
         const tabs = await screen.findAllByRole("tab");
         expect(tabs.map((t) => t.textContent)).toEqual(
-            ["Diagram", "Overview", "Timeline", "Execution Trace", "Lineage"]);
+            ["Diagram", "Overview", "Timeline", "Execution Trace", "Lineage", "Inbox"]);
         expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     });
 
@@ -94,5 +97,31 @@ describe("WorkflowRunDetailPage", () => {
         await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
         expect(api.setWorkflowRunLabels).toHaveBeenCalledWith(9, ["trigger:manual", "urgent"]);
         expect(await screen.findByText("urgent")).toBeInTheDocument();
+    });
+
+    it("lists the run's inbox items in the Inbox tab and completes one", async () => {
+        const item = {
+            id: 42, subjectId: 3, actionType: "Approve", status: "AwaitingInput", createdOn: "2026-10-01T00:00:00Z",
+            nodeId: "ht1", workflowRunId: 7, humanContext: { title: "Approve the release" },
+            outputSchema: { fields: [{ name: "approved", type: "boolean", label: "Approve?", required: false }] },
+        } as api.InboxItem;
+        vi.mocked(api.fetchInboxItems).mockResolvedValue(
+            { items: [item], totalCount: 1 } as unknown as api.SearchResults<api.InboxItem>);
+        vi.mocked(api.fetchInboxItem).mockResolvedValue(item);
+        renderWithRouter(
+            <Routes><Route path="/runs/:runId" element={<WorkflowRunDetailPage />} /></Routes>,
+            "/runs/7");
+        const tab = await screen.findByRole("tab", { name: /Inbox/ });
+        expect(await within(tab).findByText("1")).toBeInTheDocument();
+        await userEvent.click(tab);
+        expect(api.fetchInboxItems).toHaveBeenCalledWith(1, 100, { workflowRunId: 7 });
+        await userEvent.click(await screen.findByRole("button", { name: "Respond" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(dialog).toHaveTextContent("Approve the release");
+        vi.mocked(api.fetchInboxItems).mockResolvedValue(
+            { items: [], totalCount: 0 } as unknown as api.SearchResults<api.InboxItem>);
+        await userEvent.click(within(dialog).getByRole("button", { name: "Submit Response" }));
+        expect(api.completeInboxItem).toHaveBeenCalledWith(42, { approved: false });
+        expect(await screen.findByText("This run has no inbox items awaiting input.")).toBeInTheDocument();
     });
 });
