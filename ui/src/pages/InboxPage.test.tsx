@@ -2,12 +2,16 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../config/api";
-import { InboxPage } from "./InboxPage";
+import { InboxPage, normalizeInboxFilter } from "./InboxPage";
 
 vi.mock("../config/api", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../config/api")>()),
     fetchInboxItems: vi.fn(),
     fetchInboxItem: vi.fn(),
+}));
+
+vi.mock("../utils/workflowDefinitions", () => ({
+    fetchAllWorkflowDefinitions: vi.fn().mockResolvedValue([{ id: 4, name: "Release Approval" }]),
 }));
 
 vi.mock("../config/sse", () => ({
@@ -119,6 +123,45 @@ describe("InboxPage URL state", () => {
         vi.mocked(api.fetchInboxItems).mockResolvedValue({ items: [], totalCount: 0 } as
             unknown as api.SearchResults<api.InboxItem>);
         renderAt("/inbox?page=2&perPage=50");
-        await waitFor(() => expect(api.fetchInboxItems).toHaveBeenCalledWith(2, 50));
+        await waitFor(() => expect(api.fetchInboxItems).toHaveBeenCalledWith(2, 50, expect.anything()));
+    });
+});
+
+describe("InboxPage filters", () => {
+    it("passes URL filters to the API", async () => {
+        vi.mocked(api.fetchInboxItems).mockResolvedValue({ items: [], totalCount: 0 } as
+            unknown as api.SearchResults<api.InboxItem>);
+        renderAt("/inbox?source=workflow&workflow=4&run=9&subject=3&actionType=Approve&search=zebra&label=a&label=b");
+        await waitFor(() => expect(api.fetchInboxItems).toHaveBeenLastCalledWith(1, 20, {
+            search: "zebra", source: "workflow", definitionId: 4, workflowRunId: 9, subjectId: 3,
+            actionType: "Approve", labels: ["a", "b"],
+        }));
+        expect(await screen.findByText("No inbox items match the current filters.")).toBeInTheDocument();
+    });
+
+    it("shows the workflow and run of an item and filters by workflow on click", async () => {
+        vi.mocked(api.fetchInboxItems).mockResolvedValue({
+            items: [{
+                id: 1, subjectId: 3, subjectName: "Subj", actionType: "Approve", status: "AwaitingInput",
+                createdOn: "2026-10-01T00:00:00Z", source: "workflow", workflowRunId: 9,
+                workflowDefinitionId: 4, workflowName: "Release Approval",
+            }],
+            totalCount: 1,
+        } as unknown as api.SearchResults<api.InboxItem>);
+        renderAt("/inbox");
+        expect(await screen.findByRole("link", { name: "(run #9)" })).toHaveAttribute("href", "/runs/9");
+        (await screen.findByRole("button", { name: "Filter by workflow: Release Approval" })).click();
+        await waitFor(() => expect(api.fetchInboxItems).toHaveBeenLastCalledWith(1, 20,
+            expect.objectContaining({ definitionId: 4 })));
+    });
+});
+
+describe("inbox filter helpers", () => {
+    it("rejects non-numeric ids and unknown sources", () => {
+        expect(normalizeInboxFilter("run", "abc")).toBeNull();
+        expect(normalizeInboxFilter("subject", " 12 ")).toBe("12");
+        expect(normalizeInboxFilter("source", "bogus")).toBeNull();
+        expect(normalizeInboxFilter("source", "user")).toBe("user");
+        expect(normalizeInboxFilter("search", "  ")).toBeNull();
     });
 });
