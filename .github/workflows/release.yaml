@@ -26,10 +26,10 @@ jobs:
           distribution: oracle
           java-version: '25'
 
-      - name: Set up Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '24.23.0'
+          node-version: '26.14.0'
 
       - name: Configure Git
         run: |
