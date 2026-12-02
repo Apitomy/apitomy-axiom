@@ -786,7 +786,7 @@ public class AssistantSession {
         if (allowAll && !"AskUserQuestion".equals(toolName)) {
             LOG.infof("Auto-approving %s (allow-all) in session %s", toolName, id);
             try {
-                addEvent(event);
+                addEvent(markAutoApproved(event));
                 respondToPermission(requestId, true, toolInput);
             } catch (IOException e) {
                 LOG.warnf(e, "Failed to auto-approve %s in session %s", toolName, id);
@@ -809,7 +809,7 @@ public class AssistantSession {
             LOG.infof("Auto-approving %s (subagent allow-all for %s) in session %s",
                     toolName, subagentId, id);
             try {
-                addEvent(event);
+                addEvent(markAutoApproved(event));
                 respondToPermission(requestId, true, toolInput);
             } catch (IOException e) {
                 LOG.warnf(e, "Failed to auto-approve %s in session %s", toolName, id);
@@ -829,6 +829,23 @@ public class AssistantSession {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Returns a copy of the given permission request event flagged with {@code autoApproved: true}, so that
+     * clients can tell it apart from a request that is actually waiting on the user (e.g. to avoid sending a
+     * browser notification for it).
+     *
+     * @param event the permission request event
+     * @return the flagged event, or the original event when its data is not a JSON object
+     */
+    static SseEvent markAutoApproved(SseEvent event) {
+        if (!(event.data() instanceof ObjectNode objectData)) {
+            return event;
+        }
+        ObjectNode flagged = objectData.deepCopy();
+        flagged.put("autoApproved", true);
+        return new SseEvent(event.type(), flagged);
     }
 
     /**

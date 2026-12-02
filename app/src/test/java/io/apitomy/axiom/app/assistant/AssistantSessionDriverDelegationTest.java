@@ -82,6 +82,42 @@ class AssistantSessionDriverDelegationTest {
     }
 
     @Test
+    void allowAllMarksRecordedPermissionRequestAsAutoApproved() throws Exception {
+        RecordingDriver driver = new RecordingDriver();
+        AssistantSession session = new AssistantSession(
+                "test", "general-assistant", Path.of("/tmp/s"), Path.of("/tmp/w"),
+                List.of(), Map.of(), "claude-code", null, null, driver);
+        session.start();
+        session.setAllowAll(true);
+
+        ObjectNode data = JsonNodeFactory.instance.objectNode()
+                .put("requestId", "p1").put("toolName", "Bash");
+        session.handlePermissionEvent(new SseEvent("permission_request", data));
+
+        SseEvent request = session.getEventHistory().stream()
+                .filter(e -> "permission_request".equals(e.type())).findFirst().orElseThrow();
+        assertTrue(request.data().path("autoApproved").asBoolean());
+        assertEquals("p1", driver.lastPermissionId);
+    }
+
+    @Test
+    void permissionRequestNeedingUserIsNotMarkedAutoApproved() throws Exception {
+        AssistantSession session = new AssistantSession(
+                "test", "general-assistant", Path.of("/tmp/s"), Path.of("/tmp/w"),
+                List.of(), Map.of(), "claude-code", null, null, new RecordingDriver());
+        session.start();
+        session.setAllowAll(true);
+
+        ObjectNode data = JsonNodeFactory.instance.objectNode()
+                .put("requestId", "q1").put("toolName", "AskUserQuestion");
+        session.handlePermissionEvent(new SseEvent("permission_request", data));
+
+        SseEvent request = session.getEventHistory().stream()
+                .filter(e -> "permission_request".equals(e.type())).findFirst().orElseThrow();
+        assertTrue(request.data().path("autoApproved").isMissingNode());
+    }
+
+    @Test
     void sendMessageRecordsDisplayTextButSendsAgentText() throws Exception {
         RecordingDriver driver = new RecordingDriver();
         AssistantSession session = new AssistantSession(
