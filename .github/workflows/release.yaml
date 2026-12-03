@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: oracle
           java-version: '25'
+          cache: 'maven'
 
       - name: Set up Node.js 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
