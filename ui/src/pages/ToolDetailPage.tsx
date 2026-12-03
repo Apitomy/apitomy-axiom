@@ -56,6 +56,7 @@ export function ToolDetailPage() {
                     scriptTemplate: t.scriptTemplate,
                     parameters: t.parameters || [],
                     labels: t.labels || [],
+                    environment: t.environment,
                 });
                 setDirty(false);
             })

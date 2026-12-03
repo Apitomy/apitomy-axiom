@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.notNullValue;
@@ -71,7 +72,8 @@ class WorkflowScheduleTriggersResourceTest {
                 .when()
                     .post(triggersPath(definitionId))
                 .then()
-                    .statusCode(400);
+                    .statusCode(400)
+                    .body("message", containsString("Invalid cron expression"));
     }
 
     /** A blank subject name is rejected. */
@@ -86,7 +88,8 @@ class WorkflowScheduleTriggersResourceTest {
                 .when()
                     .post(triggersPath(definitionId))
                 .then()
-                    .statusCode(400);
+                    .statusCode(400)
+                    .body("message", containsString("subjectName"));
     }
 
     /** A subject name whose schedule ref would not fit the ref column is rejected. */

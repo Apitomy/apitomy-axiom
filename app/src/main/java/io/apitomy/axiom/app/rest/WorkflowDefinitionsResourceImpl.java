@@ -279,6 +279,18 @@ public class WorkflowDefinitionsResourceImpl implements WorkflowResource {
     }
 
     /**
+     * Creates a 400 error whose JSON body carries the given message, so clients can display it.
+     *
+     * @param message the error message
+     * @return the exception to throw
+     */
+    private static WebApplicationException badRequest(String message) {
+        return new WebApplicationException(message, jakarta.ws.rs.core.Response.status(400)
+                .type(jakarta.ws.rs.core.MediaType.APPLICATION_JSON)
+                .entity(java.util.Map.of("message", message)).build());
+    }
+
+    /**
      * Validates the request and copies it onto the trigger, recomputing the next run time (null when
      * disabled).
      */
@@ -286,8 +298,7 @@ public class WorkflowDefinitionsResourceImpl implements WorkflowResource {
         String cron = data.getCron() != null ? data.getCron().trim() : "";
         String subjectName = data.getSubjectName() != null ? data.getSubjectName().trim() : "";
         if (subjectName.isEmpty() || subjectName.length() > SubjectEntity.SCHEDULE_NAME_MAX_LENGTH) {
-            throw new WebApplicationException(
-                    "subjectName must be 1-" + SubjectEntity.SCHEDULE_NAME_MAX_LENGTH + " characters", 400);
+            throw badRequest("subjectName must be 1-" + SubjectEntity.SCHEDULE_NAME_MAX_LENGTH + " characters");
         }
         Instant nextRunAt;
         try {
@@ -296,7 +307,8 @@ public class WorkflowDefinitionsResourceImpl implements WorkflowResource {
             }
             nextRunAt = CronSchedules.nextAfter(cron, Instant.now());
         } catch (IllegalArgumentException e) {
-            throw new WebApplicationException("Invalid cron expression: " + e.getMessage(), 400);
+            throw badRequest("Invalid cron expression: " + e.getMessage()
+                    + ". Use a 5-field Unix cron expression (minute hour day-of-month month day-of-week).");
         }
         trigger.cron = cron;
         trigger.subjectName = subjectName;

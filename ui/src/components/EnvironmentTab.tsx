@@ -21,11 +21,13 @@ import TimesIcon from "@patternfly/react-icons/dist/esm/icons/times-icon";
  *
  * Used by the action type editor, session templates and workbench tool test runs.
  */
-export function EnvironmentTab({ envVars, onChange, description }: {
+export function EnvironmentTab({ envVars, onChange, description, emptyMessage }: {
     envVars: Record<string, string>;
     onChange: (updated: Record<string, string>) => void;
     /** Replaces the default explanation shown above the table. */
     description?: string;
+    /** Text shown when no variables are listed; defaults to saying the process gets no secrets. */
+    emptyMessage?: string;
 }) {
     const [newName, setNewName] = useState("");
     const [newValue, setNewValue] = useState("");
@@ -113,7 +115,7 @@ export function EnvironmentTab({ envVars, onChange, description }: {
             {entries.length === 0 ? (
                 <EmptyState>
                     <EmptyStateBody>
-                        No environment variables: the process gets no secrets.
+                        {emptyMessage ?? "No environment variables: the process gets no secrets."}
                     </EmptyStateBody>
                 </EmptyState>
             ) : (

@@ -176,6 +176,30 @@ class ActionTypeValidatorTest {
         }
     }
 
+    /** Dotted placeholders such as {{subject.name}} are not supported and are reported. */
+    @Test
+    void actorPromptWithDottedPlaceholderIsError() {
+        NewActionType at = makeActor("test", "desc", "Greet {{subject.name}} about {{event.payload.title}}");
+
+        ValidationResult result = ActionTypeValidator.validate(at);
+
+        for (String name : List.of("subject.name", "event.payload.title")) {
+            assertTrue(result.errors().stream().anyMatch(m -> m.field().equals("promptTemplate")
+                    && m.message().contains("'{{" + name + "}}' is not supported")), result.toString());
+        }
+    }
+
+    /** {{inputs.X}} placeholders and ${{ ... }} expressions are not reported as unsupported placeholders. */
+    @Test
+    void inputPlaceholdersAndDollarExpressionsAreNotUnsupported() {
+        NewActionType at = makeScript("s", "desc", "echo ${{github.ref}}");
+
+        ValidationResult result = ActionTypeValidator.validate(at);
+
+        assertTrue(result.errors().stream().noneMatch(m -> m.message().contains("is not supported")),
+                result.toString());
+    }
+
     @Test
     void removedPromptPlaceholderIsRejectedWithHint() {
         NewActionType def = makeActor("p", "desc", "Triage {{ref}}");

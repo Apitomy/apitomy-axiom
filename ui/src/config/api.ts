@@ -669,7 +669,7 @@ export async function createTool(tool: NewToolDefinition): Promise<ToolDefinitio
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tool),
     });
-    if (!response.ok) throw new Error(`Failed to create tool: ${response.status}`);
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to create tool"));
     return response.json();
 }
 

@@ -109,9 +109,10 @@ export function TestRunDialog(props: TestRunDialogProps) {
                         {isTool && (
                             <FormGroup label="Environment" fieldId="test-environment" role="group">
                                 <EnvironmentTab envVars={environment} onChange={setEnvironment}
-                                    description={"A tool gets no secrets automatically. In a workflow it runs with "
-                                        + "the environment of the action type that allows it; for this test run, "
-                                        + "it gets only the variables listed here."} />
+                                    description={"The tool's own declared environment (its Environment tab) is "
+                                        + "always included. Add or override variables for this test run only."}
+                                    emptyMessage={"No extra variables: the test run gets only the tool's own "
+                                        + "declared environment."} />
                             </FormGroup>
                         )}
                     </Form>
