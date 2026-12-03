@@ -425,7 +425,7 @@ log("INFO", "Axiom Assistant MCP server started", {
     subjectId: AXIOM_SUBJECT_ID || null,
 });
 
-const server = new Server({ name: "axiom-assistant", version: "3.1.0-SNAPSHOT" }, {
+const server = new Server({ name: "axiom-assistant", version: "3.1.0" }, {
     capabilities: { tools: {} }
 });
 
