@@ -700,7 +700,7 @@ async function main() {
         compositionId: AXIOM_COMPOSITION_ID || null,
     });
 
-    const server = new Server({ name: "workbench", version: "3.0.9-SNAPSHOT" }, {
+    const server = new Server({ name: "workbench", version: "3.1.0-SNAPSHOT" }, {
         capabilities: { tools: {} }
     });
 
