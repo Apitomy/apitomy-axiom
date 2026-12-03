@@ -61,11 +61,11 @@ class TraceServiceTest {
         assertEquals(ctx.traceId(), rootNode.traceId);
         assertNull(rootNode.parentNodeId);
         assertEquals("event-ingested", rootNode.nodeType);
-        assertEquals("completed", rootNode.status);
+        assertEquals("in-progress", rootNode.status);
         assertEquals("Event received: test-event", rootNode.summary);
         assertNotNull(rootNode.startedOn);
-        assertNotNull(rootNode.completedOn);
-        assertEquals(0L, rootNode.durationMs);
+        assertNull(rootNode.completedOn);
+        assertNull(rootNode.durationMs);
     }
 
     @Test
@@ -182,6 +182,22 @@ class TraceServiceTest {
 
         TraceEntity trace = TraceEntity.findById(ctx.traceId());
         assertEquals("failed", trace.status);
+    }
+
+    /** Completing a trace closes its root node with the same status and a duration. */
+    @Test
+    void completeTraceClosesRootNode() {
+        TraceContext ctx = traceService.createTrace("test", "test trace",
+                null, null, "root", "root node",
+                null, null);
+
+        traceService.completeTrace(ctx.traceId(), "cancelled");
+
+        TraceNodeEntity rootNode = TraceNodeEntity.findById(ctx.currentParentNodeId());
+        assertEquals("cancelled", rootNode.status);
+        assertNotNull(rootNode.completedOn);
+        assertNotNull(rootNode.durationMs);
+        assertTrue(rootNode.durationMs >= 0);
     }
 
     @Test

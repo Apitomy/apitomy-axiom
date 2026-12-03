@@ -140,6 +140,7 @@ export function DataRetentionPage() {
                 <FormGroup label="Inactive subjects" fieldId="inactive-subject-retention">
                     <NumberInput
                         id="inactive-subject-retention"
+                        inputAriaLabel="Inactive subjects retention (days)"
                         value={config.inactiveSubjectRetentionDays ?? 90}
                         min={1}
                         onMinus={() => updateField("inactiveSubjectRetentionDays",
@@ -162,6 +163,7 @@ export function DataRetentionPage() {
                 <FormGroup label="Traces" fieldId="trace-retention">
                     <NumberInput
                         id="trace-retention"
+                        inputAriaLabel="Traces retention (days)"
                         value={config.traceRetentionDays ?? 30}
                         min={1}
                         onMinus={() => updateField("traceRetentionDays",
@@ -185,6 +187,7 @@ export function DataRetentionPage() {
                 <FormGroup label="Events" fieldId="event-retention">
                     <NumberInput
                         id="event-retention"
+                        inputAriaLabel="Events retention (days)"
                         value={config.eventRetentionDays ?? 90}
                         min={1}
                         onMinus={() => updateField("eventRetentionDays",
@@ -215,6 +218,7 @@ export function DataRetentionPage() {
                         <FormGroup key={field} label={label} fieldId={id}>
                             <NumberInput
                                 id={id}
+                                inputAriaLabel={`${label} retention (days)`}
                                 value={value}
                                 min={0}
                                 onMinus={() => updateField(field, value - 1, 0)}

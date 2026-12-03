@@ -19,8 +19,12 @@ import java.util.stream.Collectors;
  */
 public final class ActionTypeValidator {
 
+    /**
+     * Axiom-placeholder-shaped text other than {@code {{inputs.NAME}}}, including dotted paths such as
+     * {@code {{subject.name}}}. Excludes {@code ${{ ... }}} (e.g. GitHub Actions expressions in scripts).
+     */
     private static final Pattern PLACEHOLDER_PATTERN =
-            Pattern.compile("\\{\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}\\}");
+            Pattern.compile("(?<!\\$)\\{\\{(?!inputs\\.)([a-zA-Z_][a-zA-Z0-9_]*(?:\\.[a-zA-Z_][a-zA-Z0-9_]*)*)\\}\\}");
     private static final Pattern INPUT_PLACEHOLDER_PATTERN =
             Pattern.compile("\\{\\{inputs\\.([a-zA-Z_][a-zA-Z0-9_]*)\\}\\}");
     private static final Pattern VALID_SHELL_IDENTIFIER_PATTERN =

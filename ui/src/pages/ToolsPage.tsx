@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+    Alert,
     Button,
     EmptyState,
     EmptyStateBody,
@@ -42,6 +43,9 @@ import { ConfirmDeleteModal } from "../components/ConfirmDeleteModal";
 import { useListUrlState } from "../hooks/useListUrlState";
 import type { ListStateConfig } from "../utils/listUrlState";
 
+/** Starter script for a new tool; the backend requires a non-blank script template. */
+const DEFAULT_SCRIPT_TEMPLATE = "#!/bin/bash\n# Describe what this tool does, then replace this script.\necho \"Hello from my tool\"\n";
+
 const FILTER_TYPES: ChipFilterType[] = [
     { value: "name", label: "Name", testId: "tool-filter-name" },
     { value: "labels", label: "Labels", testId: "tool-filter-labels" },
@@ -58,6 +62,7 @@ export function ToolsPage() {
     const [loading, setLoading] = useState(true);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [newName, setNewName] = useState("");
+    const [createError, setCreateError] = useState<string | null>(null);
 
     const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
 
@@ -114,15 +119,22 @@ export function ToolsPage() {
 
     const handleCreate = () => {
         const data: NewToolDefinition = {
-            name: newName,
+            name: newName.trim(),
+            scriptTemplate: DEFAULT_SCRIPT_TEMPLATE,
         };
+        setCreateError(null);
         createTool(data)
             .then((created) => {
                 setIsCreateOpen(false);
                 setNewName("");
                 navigate(`/tools/${created.id}`);
             })
-            .catch(console.error);
+            .catch((e: Error) => setCreateError(e.message));
+    };
+
+    const closeCreate = () => {
+        setIsCreateOpen(false);
+        setCreateError(null);
     };
 
     const handleDelete = (e: React.MouseEvent, id: number) => {
@@ -231,6 +243,7 @@ export function ToolsPage() {
                                         </Td>
                                         <Td>
                                             <Button variant="plain" size="sm" style={{ padding: 0 }}
+                                                aria-label={`Delete tool ${tool.name}`}
                                                 onClick={(e) => handleDelete(e, tool.id)}>
                                                 <TrashIcon />
                                             </Button>
@@ -248,9 +261,12 @@ export function ToolsPage() {
                 Delete this tool?
             </ConfirmDeleteModal>
 
-            <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} variant="small">
+            <Modal isOpen={isCreateOpen} onClose={closeCreate} variant="small">
                 <ModalHeader title="Create Tool" />
                 <ModalBody>
+                    {createError && (
+                        <Alert variant="danger" isInline title={createError} style={{ marginBottom: "1rem" }} />
+                    )}
                     <Form>
                         <FormGroup label="Name" isRequired fieldId="name">
                             <TextInput
@@ -273,7 +289,7 @@ export function ToolsPage() {
                     <Button variant="primary" onClick={handleCreate} isDisabled={!newName.trim()}>
                         Create
                     </Button>
-                    <Button variant="link" onClick={() => setIsCreateOpen(false)}>
+                    <Button variant="link" onClick={closeCreate}>
                         Cancel
                     </Button>
                 </ModalFooter>

@@ -616,7 +616,9 @@ function FilterTab({ filterExpression, setFilterExpression, processEventsFrom, e
                     <FlexItem>
                         <HelperText>
                             <HelperTextItem variant="warning">
-                                No filter expression — all events match.
+                                {processEventsFrom
+                                    ? "No filter expression — all events from the \"Process Events From\" time match."
+                                    : "No filter expression — all events match."}
                             </HelperTextItem>
                         </HelperText>
                     </FlexItem>

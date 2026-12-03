@@ -39,7 +39,7 @@ describe("TestRunDialog", () => {
         render(<TestRunDialog itemName="t" itemType="tool" content={tool} initialValues={{}}
             initialEnvironment={{ A: "1" }} onRun={onRun} onClose={vi.fn()} />);
         expect(screen.getByText("Environment")).toBeTruthy();
-        expect(screen.getByText(/A tool gets no secrets automatically/)).toBeTruthy();
+        expect(screen.getByText(/The tool's own declared environment .* is always included/)).toBeTruthy();
         const picker = await screen.findByLabelText("Add secret");
         await vi.waitFor(() => expect(picker.querySelectorAll("option").length).toBe(2));
         fireEvent.change(picker, { target: { value: "GH_TOKEN" } });

@@ -2,6 +2,7 @@ package io.apitomy.axiom.core.tracing;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.jboss.logging.Logger;
@@ -61,11 +62,10 @@ public class TraceService {
             rootNode.traceId = trace.traceId;
             rootNode.parentNodeId = null;
             rootNode.nodeType = rootNodeType;
-            rootNode.status = "completed";
+            // The root node spans the whole trace: it stays in progress until completeTrace() closes it.
+            rootNode.status = "in-progress";
             rootNode.summary = truncate(rootNodeSummary, 1024);
             rootNode.startedOn = now;
-            rootNode.completedOn = now;
-            rootNode.durationMs = 0L;
             rootNode.entityType = rootEntityType;
             rootNode.entityId = toEntityRef(rootEntityId);
             rootNode.persist();
@@ -240,7 +240,8 @@ public class TraceService {
 
     /**
      * Completes the trace itself by setting its completion timestamp and
-     * final status.
+     * final status. A root node that is still in progress is closed with the
+     * same status and its duration.
      *
      * @param traceId the trace to complete
      * @param status  final status (e.g. "completed", "failed")
@@ -252,8 +253,18 @@ public class TraceService {
                 LOG.warnf("Trace %s not found for completion", traceId);
                 return;
             }
-            trace.completedOn = Instant.now();
+            Instant now = Instant.now();
+            trace.completedOn = now;
             trace.status = status;
+            List<TraceNodeEntity> openRoots = TraceNodeEntity.list(
+                    "traceId = ?1 and parentNodeId is null and status = ?2", traceId, "in-progress");
+            for (TraceNodeEntity root : openRoots) {
+                root.status = status;
+                root.completedOn = now;
+                if (root.startedOn != null) {
+                    root.durationMs = Duration.between(root.startedOn, now).toMillis();
+                }
+            }
             LOG.debugf("Completed trace %s with status %s", traceId, status);
         });
         sseEvents.fire(SseEvent.traceUpdated(traceId));
