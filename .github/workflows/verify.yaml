@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: oracle
           java-version: '25'
+          cache: 'maven'
 
       # The backend tests run the bundled MCP servers' Node tests and npm installs.
       - name: Set up Node.js 26
