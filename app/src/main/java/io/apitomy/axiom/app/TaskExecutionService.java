@@ -272,7 +272,7 @@ public class TaskExecutionService {
             releaseLease.run();
             LOG.errorf(e, "Task %d setup failed", task.id);
             try {
-                failTask(task.id, "Task setup failed: " + e.getMessage());
+                failTask(task.id, "Task setup failed: " + FailureDiagnostics.rootCauseMessage(e), e);
             } catch (Exception failError) {
                 LOG.errorf(failError, "Failed to mark task %d as failed after setup failure", task.id);
             }
@@ -303,7 +303,7 @@ public class TaskExecutionService {
         } catch (WorkspaceService.WorkspaceException e) {
             releaseLease.run();
             LOG.errorf(e, "Failed to prepare workspace for task %d", task.id);
-            failTask(task.id, "Failed to prepare workspace: " + e.getMessage());
+            failTask(task.id, "Failed to prepare workspace: " + FailureDiagnostics.rootCauseMessage(e), e);
             return;
         }
         Map<String, String> env;
@@ -379,7 +379,7 @@ public class TaskExecutionService {
                 .exceptionally(LogContext.wrap((Throwable throwable) -> {
                     releaseLease.run();
                     LOG.errorf(throwable, "Task %d execution failed unexpectedly", task.id);
-                    failTask(task.id, "Unexpected error: " + throwable.getMessage());
+                    failTask(task.id, "Unexpected error: " + FailureDiagnostics.rootCauseMessage(throwable), throwable);
                     return null;
                 }));
     }
@@ -803,20 +803,25 @@ public class TaskExecutionService {
             task.output = reason;
         }
         if (task.executionLog == null || !task.executionLog.contains(reason)) {
-            task.executionLog = appendFailureReason(task.executionLog, "Error: " + reason);
+            task.executionLog = FailureDiagnostics.appendFailure(task.executionLog, "Error: " + reason, null);
         }
-    }
-
-    private static String appendFailureReason(String existingLog, String reason) {
-        if (existingLog == null || existingLog.isBlank()) {
-            return reason;
-        }
-        return existingLog + "\n\n" + reason;
     }
 
     @Transactional
     void failTask(Long taskId, String reason) {
-        doFailTask(taskId, reason, true);
+        doFailTask(taskId, reason, null, true);
+    }
+
+    /**
+     * Fails a task, recording the stack trace of the error behind the failure in its execution log.
+     *
+     * @param taskId the task to fail
+     * @param reason the failure reason recorded as the task output
+     * @param error  the exception that caused the failure, may be {@code null}
+     */
+    @Transactional
+    void failTask(Long taskId, String reason, Throwable error) {
+        doFailTask(taskId, reason, error, true);
     }
 
     /**
@@ -828,10 +833,10 @@ public class TaskExecutionService {
      * @return the task's subject id, or {@code null} when the task does not exist
      */
     Long failTaskWithoutDispatch(Long taskId, String reason) {
-        return doFailTask(taskId, reason, false);
+        return doFailTask(taskId, reason, null, false);
     }
 
-    private Long doFailTask(Long taskId, String reason, boolean dispatchNext) {
+    private Long doFailTask(Long taskId, String reason, Throwable error, boolean dispatchNext) {
         TaskEntity task = TaskEntity.findById(taskId);
         if (task == null) {
             return null;
@@ -843,7 +848,7 @@ public class TaskExecutionService {
             }
             task.status = "Failed";
             task.output = reason;
-            task.executionLog = appendFailureReason(task.executionLog, reason);
+            task.executionLog = FailureDiagnostics.appendFailure(task.executionLog, reason, error);
             task.completedOn = Instant.now();
 
             logActivity(task.subjectId, taskId, task.eventId, "task-failed",
