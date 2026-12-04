@@ -135,16 +135,48 @@ public class ScriptExecutionService {
         CompletableFuture.runAsync(() -> {
             Arc.container().requestContext().activate();
             try (LogContext ignored = TaskExecutionService.taskLogContext(task)) {
-                RunResult result = runScript(task, subject);
-                completeTask(task.id, result.output, result.exitCode == 0,
-                        result.executionLog);
+                Instant startTime = Instant.now();
+                RunResult result;
+                try {
+                    result = runScript(task, subject);
+                } catch (Exception e) {
+                    LOG.errorf(e, "Script execution failed for task %d", task.id);
+                    long durationMs = java.time.Duration.between(startTime, Instant.now()).toMillis();
+                    failTask(task.id, "Script execution error: " + FailureDiagnostics.rootCauseMessage(e),
+                            FailureDiagnostics.failureLog("Script Execution Log", task, "Script Template",
+                                    scriptTemplate(task), "Script execution error", e, startTime, durationMs));
+                    return;
+                }
+                try {
+                    completeTask(task.id, result.output, result.exitCode == 0, result.executionLog);
+                } catch (Exception e) {
+                    LOG.errorf(e, "Could not record the result of script task %d", task.id);
+                    String reason = "Script execution error: could not record the result: "
+                            + FailureDiagnostics.rootCauseMessage(e);
+                    failTask(task.id, reason, FailureDiagnostics.appendFailure(result.executionLog, reason, e));
+                }
             } catch (Exception e) {
-                LOG.errorf(e, "Script execution failed for task %d", task.id);
-                failTask(task.id, "Script execution error: " + e.getMessage());
+                LOG.errorf(e, "Could not record the failure of script task %d", task.id);
             } finally {
                 Arc.container().requestContext().terminate();
             }
         });
+    }
+
+    /**
+     * Looks up the script template of a task's action type for diagnostics, never throwing.
+     *
+     * @param task the task
+     * @return the script template, or {@code null} if it cannot be loaded
+     */
+    private String scriptTemplate(TaskEntity task) {
+        try {
+            ActionTypeEntity actionType = ActionTypeEntity.find("name", task.actionType).firstResult();
+            return actionType != null ? actionType.scriptTemplate : null;
+        } catch (Exception e) {
+            LOG.debugf(e, "Could not load action type %s for the failure log", task.actionType);
+            return null;
+        }
     }
 
     /**
@@ -684,7 +716,7 @@ public class ScriptExecutionService {
 
         task.status = success ? "Completed" : "Failed";
         task.output = output;
-        task.executionLog = executionLog;
+        task.executionLog = effectiveExecutionLog(executionLog, output, success);
         task.completedOn = Instant.now();
 
         String statusText = success ? "completed" : "failed";
@@ -715,9 +747,37 @@ public class ScriptExecutionService {
         }
     }
 
+    /**
+     * Returns the execution log to store for a finished task: a failed task always gets one, falling back
+     * to its output (the failure reason) so the log never comes back empty.
+     *
+     * @param executionLog the execution log, may be {@code null}
+     * @param output       the task output
+     * @param success      whether the task succeeded
+     * @return the execution log to store
+     */
+    static String effectiveExecutionLog(String executionLog, String output, boolean success) {
+        if (success || (executionLog != null && !executionLog.isBlank())) {
+            return executionLog;
+        }
+        return output;
+    }
+
     @Transactional
     void failTask(Long taskId, String reason) {
         completeTask(taskId, reason, false, null);
+    }
+
+    /**
+     * Fails a task, recording an execution log that explains the failure.
+     *
+     * @param taskId       the task
+     * @param reason       the failure reason, stored as the task output
+     * @param executionLog the execution log to store, may be {@code null}
+     */
+    @Transactional
+    void failTask(Long taskId, String reason, String executionLog) {
+        completeTask(taskId, reason, false, executionLog);
     }
 
     private void logActivity(Long subjectId, Long taskId, UUID eventId,

@@ -62,11 +62,16 @@ public class NodeExecutionService {
             Arc.container().requestContext().activate();
             try (LogContext ignored = TaskExecutionService.taskLogContext(task)) {
                 ScriptExecutionService.RunResult result;
+                Instant startTime = Instant.now();
                 try {
                     result = runNode(task, null);
                 } catch (Exception e) {
                     LOG.errorf(e, "Node execution failed for task %d", task.id);
-                    scriptExecutionService.failTask(task.id, "Node execution error: " + rootCauseMessage(e));
+                    long durationMs = Duration.between(startTime, Instant.now()).toMillis();
+                    scriptExecutionService.failTask(task.id,
+                            "Node execution error: " + FailureDiagnostics.rootCauseMessage(e),
+                            FailureDiagnostics.failureLog("Node Execution Log", task, "Code", actionCode(task),
+                                    "Node execution error", e, startTime, durationMs));
                     return;
                 }
                 try {
@@ -75,13 +80,18 @@ public class NodeExecutionService {
                 } catch (Exception e) {
                     // The action ran; keep its output and log so the real outcome is not lost.
                     LOG.errorf(e, "Could not record the result of node task %d", task.id);
-                    String reason = rootCauseMessage(e);
+                    String reason = FailureDiagnostics.rootCauseMessage(e);
+                    String failureLog = FailureDiagnostics.appendFailure(result.executionLog(),
+                            "Node execution error: could not record the action result: " + reason, e);
                     try {
                         scriptExecutionService.completeTask(task.id, recordingFailure(reason, result.output()),
-                                false, result.executionLog());
+                                false, failureLog);
                     } catch (Exception again) {
                         LOG.errorf(again, "Could not record the failure of node task %d", task.id);
-                        scriptExecutionService.failTask(task.id, "Node execution error: " + reason);
+                        scriptExecutionService.failTask(task.id, "Node execution error: " + reason,
+                                FailureDiagnostics.appendFailure(failureLog,
+                                        "Could not record the failure: "
+                                                + FailureDiagnostics.rootCauseMessage(again), again));
                     }
                 }
             } finally {
@@ -196,22 +206,19 @@ public class NodeExecutionService {
     }
 
     /**
-     * Returns the message of the innermost cause, skipping wrappers such as ArC's
-     * "Error invoking subclass method" that carry no useful detail.
+     * Looks up the code of a task's action type for diagnostics, never throwing.
      *
-     * @param e the exception
-     * @return the most specific non-null message available
+     * @param task the task
+     * @return the code, or {@code null} if it cannot be loaded
      */
-    static String rootCauseMessage(Throwable e) {
-        String message = e.getMessage();
-        Throwable current = e;
-        while (current.getCause() != null && current.getCause() != current) {
-            current = current.getCause();
-            if (current.getMessage() != null) {
-                message = current.getMessage();
-            }
+    private String actionCode(TaskEntity task) {
+        try {
+            ActionTypeEntity actionType = ActionTypeEntity.find("name", task.actionType).firstResult();
+            return actionType != null ? actionType.codeTemplate : null;
+        } catch (Exception e) {
+            LOG.debugf(e, "Could not load action type %s for the failure log", task.actionType);
+            return null;
         }
-        return message != null ? message : e.getClass().getName();
     }
 
     /**

@@ -436,4 +436,16 @@ class ScriptExecutionServiceTest {
         assertTrue(elapsedSeconds < 15, "took " + elapsedSeconds + "s");
         assertTrue(run.stdout().contains("timed out after 1s"), run.stdout());
     }
+
+    @Test
+    void failedTaskWithoutLogUsesOutputAsLog() {
+        assertEquals("No code configured for action type: x",
+                ScriptExecutionService.effectiveExecutionLog(null, "No code configured for action type: x", false));
+    }
+
+    @Test
+    void existingLogAndSuccessfulTasksAreKept() {
+        assertEquals("log", ScriptExecutionService.effectiveExecutionLog("log", "out", false));
+        assertEquals(null, ScriptExecutionService.effectiveExecutionLog(null, "out", true));
+    }
 }
