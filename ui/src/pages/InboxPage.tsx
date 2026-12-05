@@ -299,6 +299,7 @@ export function InboxPage() {
                                 <Th>Title</Th>
                                 <Th>Subject</Th>
                                 <Th>Workflow</Th>
+                                <Th>Run</Th>
                                 <Th>Created</Th>
                                 <Th />
                             </Tr>
@@ -317,28 +318,30 @@ export function InboxPage() {
                                             {item.subjectName || `Subject #${item.subjectId}`}
                                         </Link>
                                     </Td>
-                                    <Td style={{ whiteSpace: "nowrap" }}>
+                                    <Td>
                                         {item.workflowRunId != null ? (
-                                            <>
-                                                {item.workflowDefinitionId != null && (
-                                                    <Button variant="link" isInline
-                                                        aria-label={`Filter by workflow: ${item.workflowName}`}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            addFilter("workflow", String(item.workflowDefinitionId));
-                                                        }}>
-                                                        {item.workflowName || `Workflow #${item.workflowDefinitionId}`}
-                                                    </Button>
-                                                )}{" "}
-                                                <Link to={`/runs/${item.workflowRunId}`}
-                                                    onClick={(e) => e.stopPropagation()}>
-                                                    (run #{item.workflowRunId})
-                                                </Link>
-                                            </>
+                                            item.workflowDefinitionId != null && (
+                                                <Button variant="link" isInline
+                                                    aria-label={`Filter by workflow: ${item.workflowName}`}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        addFilter("workflow", String(item.workflowDefinitionId));
+                                                    }}>
+                                                    {item.workflowName || `Workflow #${item.workflowDefinitionId}`}
+                                                </Button>
+                                            )
                                         ) : (
                                             <span style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
                                                 Manual
                                             </span>
+                                        )}
+                                    </Td>
+                                    <Td style={{ whiteSpace: "nowrap" }}>
+                                        {item.workflowRunId != null && (
+                                            <Link to={`/runs/${item.workflowRunId}`}
+                                                onClick={(e) => e.stopPropagation()}>
+                                                #{item.workflowRunId}
+                                            </Link>
                                         )}
                                     </Td>
                                     <Td>

@@ -149,7 +149,7 @@ describe("InboxPage filters", () => {
             totalCount: 1,
         } as unknown as api.SearchResults<api.InboxItem>);
         renderAt("/inbox");
-        expect(await screen.findByRole("link", { name: "(run #9)" })).toHaveAttribute("href", "/runs/9");
+        expect(await screen.findByRole("link", { name: "#9" })).toHaveAttribute("href", "/runs/9");
         (await screen.findByRole("button", { name: "Filter by workflow: Release Approval" })).click();
         await waitFor(() => expect(api.fetchInboxItems).toHaveBeenLastCalledWith(1, 20,
             expect.objectContaining({ definitionId: 4 })));
