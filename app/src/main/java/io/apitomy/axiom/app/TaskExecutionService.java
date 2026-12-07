@@ -32,6 +32,9 @@ import jakarta.enterprise.event.Observes;
 import jakarta.interceptor.Interceptor;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -73,6 +76,9 @@ public class TaskExecutionService {
 
     @Inject
     AgentPool agentPool;
+
+    @Inject
+    TransactionSynchronizationRegistry txRegistry;
 
     @Inject
     AgentRegistry agentRegistry;
@@ -412,14 +418,36 @@ public class TaskExecutionService {
     }
 
     /**
-     * Stops the agent running a cancelled task and releases its lease. Best-effort and idempotent: does
-     * nothing when the task has no agent execution in flight (pending, script or node tasks, or already
-     * finished). The lease is released at most once; the agent's completion callback, which still fires
-     * when the killed process exits, finds it already released and discards the result.
+     * Stops the agent running a cancelled task and releases its lease. When called inside an active
+     * transaction, the agent is stopped only after that transaction commits, so the cancellation is
+     * visible before the killed agent's completion callback runs (and nothing is stopped on rollback).
+     * Best-effort and idempotent: does nothing when the task has no agent execution in flight (pending,
+     * script or node tasks, or already finished). The lease is released at most once; the agent's
+     * completion callback, which still fires when the killed process exits, finds it already released
+     * and discards the result.
      *
      * @param taskId the cancelled task
      */
     public void cancelRunningTask(Long taskId) {
+        if (txRegistry.getTransactionStatus() != Status.STATUS_ACTIVE) {
+            stopRunningTask(taskId);
+            return;
+        }
+        txRegistry.registerInterposedSynchronization(new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status == Status.STATUS_COMMITTED) {
+                    stopRunningTask(taskId);
+                }
+            }
+        });
+    }
+
+    private void stopRunningTask(Long taskId) {
         RunningAgentTask running = runningAgentTasks.remove(taskId);
         if (running == null) {
             return;

@@ -143,9 +143,9 @@ Cancelling a task stops its agent and releases its lease:
   output `Cancelled: workflow was cancelled`.
 
 Both then call `TaskExecutionService.cancelRunningTask(taskId)`. Agent tasks are launched with execution ID
-`task-<taskId>` and tracked in an in-memory map until `execute` completes. `cancelRunningTask` removes the
-entry, calls `Agent.cancel(executionId)` to kill the agent process, and runs the task's `releaseLease`. It
-does nothing for tasks with no agent in flight (pending, script or node tasks). Because `releaseLease` is
+`task-<taskId>` and tracked in an in-memory map until `execute` completes. Once the cancelling transaction
+commits (nothing happens on rollback), `cancelRunningTask` removes the entry, calls
+`Agent.cancel(executionId)` to kill the agent process, and runs the task's `releaseLease`. It does nothing for tasks with no agent in flight (pending, script or node tasks). Because `releaseLease` is
 guarded by the same `AtomicBoolean`, the completion callback that fires when the killed process exits does
 not release a second time; `onTaskCompleted` then sees via `TaskFinishGuard.lockRunAndCheckUnfinished` that
 the task is already finished, discards the result, and calls `releaseFinishedTaskResources` (temp file
