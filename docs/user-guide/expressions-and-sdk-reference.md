@@ -199,11 +199,9 @@ context besides `success` and `output`; agents receive the JSON returned by the 
 
 Differences between direct (`sdk:` node) calls and agent calls:
 
-- `axiom_update_subject` — a direct call only updates `name`; `body` and `labels` are ignored. Use
-  `axiom_update_subject_body` and the label functions instead. Agent calls honor all three.
-- `axiom_list_subjects` — a direct call ignores `filterLabels`; `filterName` matches the subject name or ref
-  (case-insensitive substring).
-- `axiom_create_subject` — a direct call ignores `metadata`.
+- `axiom_list_subjects` — in a direct call `filterName` matches the subject name or ref (case-insensitive
+  substring).
+- `axiom_create_subject` — `metadata` is currently not stored, by either direct or agent calls.
 - `axiom_get_subject` — a direct call returns only the fields listed above; agents get the full subject.
 - `axiom_fire_event` — in a direct call a missing or blank `payload` becomes `{}`, and `ref` is accepted as
   an alias for `issueRef`. A `payload` string that is not valid JSON fails the call.
