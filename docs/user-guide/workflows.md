@@ -289,9 +289,12 @@ A failed attempt is retried once before the summary is marked
 `failed`. The cost of each summary is recorded as AI usage with the invocation type `run-summary`.
 Summaries are deleted with their run. The `axiom.run-summary.*` properties
 ([Configuring Axiom](../getting-started/configuring-axiom.md#workflows)) tune the background generation or
-turn it off.
+turn it off. See [AI Run Summaries](ai-run-summaries.md) for details.
 
 ## Axiom SDK Functions
+
+For the complete function list and the expression language, see
+[Expressions & SDK Reference](expressions-and-sdk-reference.md).
 
 The **Axiom SDK** is a set of functions for reading and updating Axiom data. They are available in two ways:
 
