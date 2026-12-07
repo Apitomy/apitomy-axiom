@@ -204,12 +204,21 @@ public class RunSummaryService {
         AgentLease lease;
         try {
             lease = agentPool.tryLease(null, prepared.engine(), null, INVOCATION_TYPE, runId).orElse(null);
+            if (lease == null && !QuarkusTransaction.requiringNew().call(
+                    () -> agentPool.hasEnabledAgent(prepared.engine()))) {
+                // No agent of the engine exists at all: waiting would never end, so fail clearly.
+                String message = noAgentMessage(prepared.engine());
+                LOG.warnf("Run summary generation failed for run %d: %s", runId, message);
+                QuarkusTransaction.requiringNew().run(() -> storeNoAgentFailure(runId, message));
+                return;
+            }
         } catch (RuntimeException e) {
             // Leasing problems are transient (pool/database), not the run's fault: retry without an attempt.
             LOG.warnf(e, "Failed to lease an agent for the summary of run %d", runId);
             lease = null;
         }
         if (lease == null) {
+            // Agents of the engine exist but are all busy: keep waiting without counting an attempt.
             resetToPending(runId);
             return;
         }
@@ -393,6 +402,32 @@ public class RunSummaryService {
             summary.status = WorkflowRunSummaryEntity.FAILED;
             summary.completedOn = Instant.now();
         }
+        markChanged(run);
+    }
+
+    /**
+     * Builds the error shown when no enabled agent of the summary engine is configured.
+     *
+     * @param engine the summary engine, or null/blank for any
+     * @return the message
+     */
+    static String noAgentMessage(String engine) {
+        if (engine == null || engine.isBlank()) {
+            return "No enabled agent is configured to generate run summaries. Add one under Components → Agents.";
+        }
+        return "No enabled agent of type '" + engine + "' is configured to generate run summaries. "
+                + "Add one under Components → Agents or change the summary engine under Settings → AI Engine.";
+    }
+
+    private void storeNoAgentFailure(long runId, String message) {
+        WorkflowRunSummaryEntity summary = WorkflowRunSummaryEntity.findById(runId);
+        WorkflowRunEntity run = WorkflowRunEntity.findById(runId);
+        if (summary == null || run == null || !WorkflowRunSummaryEntity.GENERATING.equals(summary.status)) {
+            return;
+        }
+        summary.status = WorkflowRunSummaryEntity.FAILED;
+        summary.error = message;
+        summary.completedOn = Instant.now();
         markChanged(run);
     }
 
