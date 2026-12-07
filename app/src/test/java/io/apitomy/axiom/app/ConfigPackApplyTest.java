@@ -142,6 +142,58 @@ class ConfigPackApplyTest {
         });
     }
 
+    /**
+     * An exported subscription routes by workflow name, so importing it where the workflow has a different
+     * ID routes to the imported workflow rather than to the source instance's ID.
+     */
+    @Test
+    void exportedRoutingIsPortableByWorkflowName() throws Exception {
+        String sfx = UUID.randomUUID().toString().substring(0, 8);
+        importExportService.importOrUpdatePack(mapper.readTree(PACK_TEMPLATE.replace("SFX", sfx)));
+        PackExportRequest req = QuarkusTransaction.requiringNew().call(() -> {
+            PackExportRequest r = new PackExportRequest();
+            r.setWorkflowDefinitionIds(List.of(WorkflowDefinitionEntity
+                    .<WorkflowDefinitionEntity>find("name", "wf-" + sfx).firstResult().id));
+            r.setSubscriptionIds(List.of(EventSubscriptionEntity
+                    .<EventSubscriptionEntity>find("name", "sub-" + sfx).firstResult().id));
+            return r;
+        });
+        JsonNode exported = QuarkusTransaction.requiringNew().call(() -> importExportService.exportPack(req));
+        JsonNode rule = exported.path("subscriptions").get(0).path("routing").get(0);
+        assertEquals("wf-" + sfx, rule.path("workflowDefinitionName").asString(), rule.toString());
+        assertFalse(rule.has("workflowDefinitionId"), rule.toString());
+
+        // Simulate another instance: the same workflow under a new name, so it gets a different ID.
+        String other = UUID.randomUUID().toString().substring(0, 8);
+        JsonNode copy = mapper.readTree(exported.toString()
+                .replace("wf-" + sfx, "wf-" + other).replace("sub-" + sfx, "sub-" + other));
+        importExportService.importPack(copy);
+        QuarkusTransaction.requiringNew().run(() -> {
+            WorkflowDefinitionEntity def = WorkflowDefinitionEntity.find("name", "wf-" + other).firstResult();
+            EventSubscriptionEntity sub = EventSubscriptionEntity.find("name", "sub-" + other).firstResult();
+            assertTrue(sub.routing.contains("\"workflowDefinitionId\":" + def.id), sub.routing);
+        });
+    }
+
+    /** An old pack whose routing has only a workflowDefinitionId still imports. */
+    @Test
+    void legacyRoutingByIdStillImports() throws Exception {
+        String sfx = UUID.randomUUID().toString().substring(0, 8);
+        importExportService.importOrUpdatePack(mapper.readTree(PACK_TEMPLATE.replace("SFX", sfx)));
+        Long defId = QuarkusTransaction.requiringNew().call(() -> WorkflowDefinitionEntity
+                .<WorkflowDefinitionEntity>find("name", "wf-" + sfx).firstResult().id);
+        String other = UUID.randomUUID().toString().substring(0, 8);
+        ObjectNode pack = mapper.createObjectNode();
+        ObjectNode sub = pack.putArray("subscriptions").addObject();
+        sub.put("name", "sub-" + other);
+        sub.putArray("routing").addObject().put("type", "create-workflow").put("workflowDefinitionId", defId);
+        importExportService.importPack(pack);
+        QuarkusTransaction.requiringNew().run(() -> {
+            EventSubscriptionEntity s = EventSubscriptionEntity.find("name", "sub-" + other).firstResult();
+            assertTrue(s.routing.contains("\"workflowDefinitionId\":" + defId), s.routing);
+        });
+    }
+
     /** Workflow content given as a JSON string (older packs) is accepted. */
     @Test
     void stringWorkflowContentIsAccepted() throws Exception {
