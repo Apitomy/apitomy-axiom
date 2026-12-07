@@ -324,4 +324,52 @@ class SdkResourceTest {
         assertEquals(second.id, runs.get(0).get("id"));
         assertEquals(first.id, runs.get(1).get("id"));
     }
+
+    /**
+     * A direct axiom_update_subject call honors name, body, and labels, like the agent/REST path.
+     */
+    @Test
+    void updateSubjectHonorsBodyAndLabels() {
+        long subjectId = TestFixtures.createSubject("sdk-update-subject");
+
+        SdkCallService.SdkCallResult result = QuarkusTransaction.requiringNew().call(() ->
+                sdkCallService.execute("axiom_update_subject", Map.of(
+                        "subjectId", subjectId,
+                        "name", "Renamed",
+                        "body", "New body",
+                        "labels", " a, b ,,c")));
+        assertTrue(result.success(), result.output());
+
+        io.apitomy.axiom.core.entities.SubjectEntity subject = QuarkusTransaction.requiringNew().call(() ->
+                io.apitomy.axiom.core.entities.SubjectEntity.findById(subjectId));
+        assertEquals("Renamed", subject.name);
+        assertEquals("New body", subject.body);
+        assertEquals(List.of("a", "b", "c"), subject.labels);
+
+        SdkCallService.SdkCallResult missing = QuarkusTransaction.requiringNew().call(() ->
+                sdkCallService.execute("axiom_update_subject", Map.of("subjectId", 99999999L)));
+        assertFalse(missing.success());
+    }
+
+    /**
+     * A direct axiom_list_subjects call honors filterLabels (AND logic).
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void listSubjectsHonorsFilterLabels() {
+        long both = TestFixtures.createSubject("sdk-filter-labels-both");
+        long one = TestFixtures.createSubject("sdk-filter-labels-one");
+        String x = "lx-" + UUID.randomUUID();
+        String y = "ly-" + UUID.randomUUID();
+        QuarkusTransaction.requiringNew().run(() -> {
+            sdkCallService.execute("axiom_update_subject", Map.of("subjectId", both, "labels", x + "," + y));
+            sdkCallService.execute("axiom_update_subject", Map.of("subjectId", one, "labels", x));
+        });
+
+        SdkCallService.SdkCallResult result = QuarkusTransaction.requiringNew().call(() ->
+                sdkCallService.execute("axiom_list_subjects", Map.of("filterLabels", x + ", " + y)));
+        assertTrue(result.success(), result.output());
+        List<Map<String, Object>> subjects = (List<Map<String, Object>>) result.outputMap().get("subjects");
+        assertEquals(List.of(both), subjects.stream().map(m -> m.get("id")).toList());
+    }
 }

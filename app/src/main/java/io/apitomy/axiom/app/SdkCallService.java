@@ -15,9 +15,11 @@ import tools.jackson.core.type.TypeReference;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Executes Axiom SDK function calls directly, without going through an
@@ -123,6 +125,14 @@ public class SdkCallService {
         if (subject == null) return SdkCallResult.error("Subject not found: " + subjectId);
         String name = toString(params.get("name"));
         if (name != null) subject.name = name;
+        String body = toString(params.get("body"));
+        if (body != null) subject.body = body;
+        // Same semantics as PUT /subjects/{id}: a supplied labels value replaces the whole set.
+        List<String> labels = toLabelList(params.get("labels"));
+        if (labels != null) {
+            subject.labels.clear();
+            subject.labels.addAll(labels);
+        }
         subject.updatedOn = Instant.now();
         return SdkCallResult.ok("Subject " + subjectId + " updated");
     }
@@ -182,6 +192,7 @@ public class SdkCallService {
     private SdkCallResult listSubjects(Map<String, Object> params) {
         String filterName = toString(params.get("filterName"));
         String filterRef = toString(params.get("filterRef"));
+        List<String> filterLabels = toLabelList(params.get("filterLabels"));
 
         StringBuilder hql = new StringBuilder("1=1");
         java.util.Map<String, Object> queryParams = new java.util.HashMap<>();
@@ -189,6 +200,13 @@ public class SdkCallService {
         if (filterName != null) {
             hql.append(" and (lower(name) like :name or lower(ref) like :name)");
             queryParams.put("name", "%" + filterName.toLowerCase() + "%");
+        }
+        if (filterLabels != null && !filterLabels.isEmpty()) {
+            hql.append(" and id in (SELECT p.id FROM SubjectEntity p"
+                    + " JOIN p.labels pl WHERE pl IN :labels"
+                    + " GROUP BY p.id HAVING COUNT(DISTINCT pl) = :labelCount)");
+            queryParams.put("labels", filterLabels);
+            queryParams.put("labelCount", (long) filterLabels.size());
         }
         if (filterRef != null) {
             hql.append(" and ref = :ref");
@@ -272,13 +290,14 @@ public class SdkCallService {
     }
 
     /**
-     * Sets a run's title; a blank title clears it. {@code runId} defaults to the calling run, which the
-     * workflow engine supplies for {@code sdk:} nodes.
+     * Adds a label to a run. {@code runId} defaults to the calling run, which the workflow engine
+     * supplies for {@code sdk:} nodes.
      */
     private SdkCallResult addRunLabel(Map<String, Object> params) {
         return changeRunLabel(params, true);
     }
 
+    /** Removes a label from a run; {@code runId} defaults to the calling run. */
     private SdkCallResult removeRunLabel(Map<String, Object> params) {
         return changeRunLabel(params, false);
     }
@@ -313,6 +332,10 @@ public class SdkCallService {
         }
     }
 
+    /**
+     * Sets a run's title; a blank title clears it. {@code runId} defaults to the calling run, which the
+     * workflow engine supplies for {@code sdk:} nodes.
+     */
     private SdkCallResult setWorkflowRunTitle(Map<String, Object> params) {
         Long runId = toLong(params.get("runId"));
         if (runId == null) return SdkCallResult.error("runId is required");
@@ -392,5 +415,21 @@ public class SdkCallService {
 
     private String toString(Object value) {
         return value != null ? value.toString() : null;
+    }
+
+    /**
+     * Parses a labels parameter: a comma-separated string or a list. Entries are trimmed and blanks dropped.
+     *
+     * @param value the raw parameter value
+     * @return the labels, or {@code null} when the parameter is absent or a blank string
+     */
+    private static List<String> toLabelList(Object value) {
+        if (value == null) return null;
+        if (value instanceof Collection<?> c) {
+            return c.stream().filter(Objects::nonNull).map(o -> o.toString().trim())
+                    .filter(l -> !l.isEmpty()).toList();
+        }
+        String text = value.toString();
+        return text.isBlank() ? null : WorkflowDashboardService.parseLabels(text);
     }
 }
