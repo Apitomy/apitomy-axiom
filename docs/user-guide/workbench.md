@@ -202,7 +202,7 @@ The AI can:
 - Preview a subscription filter against the 200 most recent events (`preview_subscription`).
 - Read runs of the published workflow and their traces.
 - Look up published action types, tools and secret names (never secret values).
-- Suggest a test with sample inputs.
+- Suggest a test with sample inputs, and read the results of test runs.
 
 The AI cannot publish or enable subscriptions, and it never runs tests or workflows. When it creates or
 changes a Node.js or script action type or a tool, it suggests a test that you can run.

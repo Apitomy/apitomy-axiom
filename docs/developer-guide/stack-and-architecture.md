@@ -12,12 +12,12 @@ the authoritative reference and change more often than documentation should chas
 | Layer | Technology |
 |-------|-----------|
 | Language | Java 25 |
-| Framework | Quarkus 3 |
+| Framework | Quarkus 4 |
 | Database | H2 (in-memory for dev, file-based for prod) |
 | ORM | Hibernate with Panache (active record pattern) |
 | Migrations | Flyway |
 | Frontend | TypeScript, React 19, PatternFly 6 |
-| Workflow engine and editor | Apitomy Flow 3.0.2 (`apitomy-flow-engine`, `@apitomy/flow-ui`) |
+| Workflow engine and editor | Apitomy Flow 4.0.0 (`apitomy-flow-engine`, `@apitomy/flow-ui`) |
 | Build (frontend) | Vite |
 | Build (backend) | Maven |
 | API | Contract-first OpenAPI with Apitomy Codegen |

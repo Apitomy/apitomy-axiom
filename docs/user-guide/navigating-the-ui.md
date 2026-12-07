@@ -70,17 +70,18 @@ sections.
 start time and duration. The **Run** column names each run as `<subject> — <workflow> v<version>`, with the
 run's title below it when the run has one. Filter chips narrow the list by **Status**, **Workflow** (name or
 ID), **Subject ID**, and **Label** (add several labels to require all of them). Clicking a run's
-status adds it as a filter. Click anywhere else on a row to open the run's detail page, which shows the
-workflow graph with the current node highlighted, the run's resolved standard inputs (the `subject`; the
-event is shown as the triggering event instead) and labels, the triggering event, the tasks created by its
-nodes (with their outputs), and a **Cancel** button for active runs.
-See [Workflows](workflows.md#following-a-run).
+status adds it as a filter. Click anywhere else on a row to open the run's detail page. It shows an AI
+summary of the run, a **Cancel run** button for active runs, and the tabs **Diagram** (the workflow graph
+with the current node highlighted), **Overview** (the run's resolved standard inputs — the `subject`; the
+event is shown as the triggering event instead — labels, the triggering event, and the tasks created by its
+nodes with their outputs), **Timeline**, **Execution Trace**, **Lineage** and **Inbox** (the run's human
+tasks). See [Workflows](workflows.md#following-a-run).
 
 ### Subjects
 
 The **Subjects** page lists all subjects with their name, derived active state, ref, labels, and last
 update. A subject is *active* when it has a running or waiting workflow run. You can filter by name or
-labels.
+labels, and **Create Subject** creates a subject by hand.
 
 Click any subject to open its detail page, which has several tabs:
 
@@ -98,8 +99,10 @@ From the subject detail page you can also edit labels and delete the subject.
 ### Inbox
 
 The **Inbox** page shows tasks with status **AwaitingInput** — tasks created by workflow `human-task`
-nodes that are waiting for a person. A badge on the sidebar shows the count of pending items. Click any
-item to review its context and respond; the waiting workflow run then resumes.
+nodes that are waiting for a person. A badge on the sidebar shows the count of pending items. Filter chips
+narrow the list by **Title**, **Source** (Workflow or Manual), **Workflow**, **Run ID**, **Subject ID**,
+**Action Type** and **Subject Label**. Click any item to review its context and respond; the waiting
+workflow run then resumes.
 
 ### Dashboards
 
@@ -128,7 +131,8 @@ starts on `issue.created`. Array elements appear as `[0]` (for example
 its shape depends on the event source.
 
 The event detail page shows the full typed payload (**Event** tab), how subscriptions processed it
-(**Processing** tab), and the runs started from it (**Runs** tab). **Run workflow…** starts a run of any
+(**Processing** tab), the runs started from it (**Runs** tab), and its relationships to other items
+(**Lineage** tab). **Run workflow…** starts a run of any
 published workflow with the event, listing suggested workflows first; such runs get the label
 `trigger:manual`.
 
@@ -184,7 +188,7 @@ The **Components** section contains workflows and the building blocks they and t
 | **Agents** | Register AI agent slots with capabilities that determine which work they're eligible for |
 | **AI Assistant** (Session Templates) | Define AI Assistant session templates with system prompts, agent type, tools, and MCP servers |
 | **MCP Servers** | Add external MCP tool servers (stdio, HTTP or SSE) by hand, from a pasted JSON snippet or from the catalog; test them, see their tools and where they are used. See [MCP Servers](mcp-servers.md) |
-| **Secrets** | Store encrypted credentials; processes receive only the secrets their environment declares |
+| **Secrets** | Store encrypted credentials, optionally with an expiry date (a sidebar badge counts expiring and expired secrets); processes receive only the secrets their environment declares |
 | **Tools** | Define script-based tools with parameters and bash templates |
 | **Toolsets** | Group tools into named collections for reuse |
 | **Workflows** | Workflow definitions (`/components/workflows`); each detail page has the **Design**, **Versions**, **Runs** and **Triggers** (schedule triggers) tabs. See [Workflows](workflows.md) |

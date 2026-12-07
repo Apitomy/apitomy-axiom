@@ -70,7 +70,7 @@ Navigate to **Components > Workflows** and click **Create Workflow Definition**.
 are scaffolded with a Start node (declaring the standard inputs `subject` and
 `event`, both required) connected directly to an End node — extend the graph from there.
 
-The **Design** tab holds the workflow editor (Apitomy Flow 3.0.2). It lets you add and connect nodes,
+The **Design** tab holds the workflow editor (Apitomy Flow 4.0.0). It lets you add and connect nodes,
 configure each node's inputs and outputs, and edit conditional edges. An `action` node must map every
 required input of its action type,
 usually from the run context (`context.subject.id`, `context.subject.name`, `context.subject.ref`,
@@ -236,6 +236,7 @@ these tabs:
 - **Execution Trace** — the run's trace, which records every node transition — see
   [Tracing](../developer-guide/tracing.md)
 - **Lineage** — where the run came from and what it produced
+- **Inbox** — the run's pending `human-task` items (with a count badge), which can be completed in place
 
 A run's status is `running`, `waiting`, `completed`, `failed`, or `cancelled`.
 The subject detail page's **Runs** tab lists every run (active and past) on that subject.

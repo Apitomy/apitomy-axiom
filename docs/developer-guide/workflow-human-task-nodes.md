@@ -14,8 +14,10 @@ A `human-task` node in a Flow workflow definition configures these things under 
 1. **Title** (`title`, optional) — an EL expression for the task title shown in the Inbox, for example
    `'Review ' += context.subject.ref`. When it is absent or fails, the node's name is used.
 2. **Description** (`description`, optional) — text shown with the task.
-3. **Inputs** — mapped to read-only `details` displayed to the user for context.
-4. **Outputs** — define the completion form fields (`outputSchema`) that the user fills in.
+3. **Body** (`body`, optional) — a Markdown body rendered by the Flow engine and shown with the task. When
+   it is absent, the description is used.
+4. **Inputs** — mapped to read-only `details` displayed to the user for context.
+5. **Outputs** — define the completion form fields (`outputSchema`) that the user fills in.
 
 ### Inputs (Display Context)
 
@@ -97,8 +99,10 @@ When a running workflow reaches a human-task node:
 1. The Flow engine transitions the workflow instance to `WAITING`.
 2. Axiom creates an inbox task (`WorkflowExecutionService.createHumanTaskForNode`) with:
    - the task name (`actionType`) = the evaluated `title`, or the node's name when there is none
-   - `humanContext.title` = the node's name, `humanContext.description` = the node's description (if
-     provided), and `humanContext.details` = the node's resolved inputs
+     (truncated to 255 characters)
+   - `humanContext.title` = the same title, `humanContext.description` = the node's description (if
+     provided), `humanContext.body` = the rendered body (if any), and `humanContext.details` = the node's
+     resolved inputs
    - `outputSchema` = the completion form derived from the node's outputs
    - `status` = `AwaitingInput`
    - `traceId` = the run's trace; a `task` trace node with summary `Human task: <title>` is added to it
@@ -125,9 +129,9 @@ This endpoint is used by:
 - The Inbox page (global task list)
 - The Subject detail page (subject-scoped task list)
 
-On completion, Axiom:
-
 Only a task with status `AwaitingInput` can be completed; any other task returns HTTP 404.
+
+On completion, Axiom:
 
 1. **Validates** the submission against the task's `outputSchema` before completion — missing required
    fields or wrong-typed values are rejected with HTTP 400.

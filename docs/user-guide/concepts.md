@@ -26,8 +26,9 @@ named subject created by a schedule trigger. Every workflow run requires a subje
 - A **workspace directory** (`subject-<id>`) shared by every run and task on the subject
 - A **thread** — a chronological log of activity (events, task results, notes)
 
-Subjects are found or created automatically: a `create-workflow` routing rule finds or creates the subject
-from the event's `ref` URL, and a schedule trigger creates its fixed subject on first firing.
+Subjects are usually found or created automatically: a `create-workflow` routing rule finds or creates the
+subject from the event's `ref` URL, and a schedule trigger creates its fixed subject on first firing. You can
+also create a subject by hand with **Create Subject** on the Subjects page.
 
 Subjects have **no lifecycle of their own**. A subject is **active** when any of its workflow runs is
 `running` or `waiting`, and **inactive** otherwise. There is nothing to close or reopen — when the work is
@@ -247,9 +248,10 @@ contains no `{{`. It warns when the code reads an `inputs.NAME` that is not decl
 
 ### Tasks
 
-A Task is a single unit of work within a workflow run. Tasks are created only when a workflow reaches an
-`action` or `human-task` node. Each task records its assigned agent, action type, execution output,
-status, cost, and duration. Task statuses:
+A Task is a single unit of work within a workflow run. Tasks are created when a workflow reaches an
+`action` or `human-task` node (a human task can also be created directly in the Inbox through the
+`POST /inbox` API; the Inbox lists these with the source **Manual**). Each task records its
+assigned agent, action type, execution output, status, cost, and duration. Task statuses:
 
 | Status | Meaning |
 |--------|---------|

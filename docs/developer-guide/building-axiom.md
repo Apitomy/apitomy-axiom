@@ -149,7 +149,8 @@ When the `ui` profile is active, the `ui-bundle` module runs these steps:
    `ui-bundle/target/node-install/`
 2. **Install dependencies** — runs `npm install` in the `ui/` directory
 3. **Build UI** — runs `npm run build`, producing optimized assets in `ui/dist/`
-4. **Package** — copies `ui/dist/` to `target/classes/META-INF/resources/`, where
+4. **Test UI** — runs `npm test` (Vitest); a failing UI test fails the build
+5. **Package** — copies `ui/dist/` to `target/classes/META-INF/resources/`, where
    Quarkus serves them as static files
 
 In production, the backend serves the bundled UI directly — no separate web server

@@ -14,7 +14,7 @@ in the Axiom React UI.
 | TypeScript | Type-safe JavaScript |
 | Vite | Build tool and dev server |
 | React Router | Client-side routing |
-| `@apitomy/flow-ui` 3.0.2 | Workflow editor and viewer (`WorkflowViewer`) |
+| `@apitomy/flow-ui` 4.0.0 | Workflow editor and viewer (`WorkflowViewer`) |
 | Monaco Editor | Code editors (prompt templates, scripts, logs) |
 | react-markdown | Markdown rendering (subject bodies, thread entries) |
 | Vitest + Testing Library | Unit and component tests (`npm test`) |
@@ -32,8 +32,10 @@ ui/src/
 │   ├── api.ts              REST API client layer (fetch functions + types)
 │   ├── compositions.ts     Workflow Workbench API client (/compositions) + types
 │   ├── sse.ts              Server-Sent Events client (auto-reconnect)
+│   ├── sseEvents.ts        Names of the global SSE event types
 │   └── sse-worker.ts       SharedWorker that owns the single SSE connection
-├── hooks/                  Shared hooks (useTheme, useWorkflowEditorSpi)
+├── hooks/                  Shared hooks (useTheme, useWorkflowEditorSpi, useListUrlState, usePolling, ...)
+├── utils/                  Shared helper functions
 ├── pages/                  One component per route
 │   ├── WorkflowRunsPage.tsx     Runs list — the landing page (/runs)
 │   ├── WorkflowRunDetailPage.tsx

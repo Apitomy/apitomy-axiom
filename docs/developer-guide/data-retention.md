@@ -84,8 +84,9 @@ Each setting is skipped when it is `0`.
 Workflow runs use an allow-list of finished statuses (`FINISHED_WORKFLOW_RUN_STATUSES`), so runs in a status
 added later are kept until the list is updated. Deleting a workflow run deletes its `workflow_wait`,
 `workflow_event_subscription` and `workflow_run_resume` rows and clears `task.workflow_run_id` and
-`routing_outcome_item.workflow_run_id`. Tasks are kept: they belong to the subject and are deleted with it.
-The run's trace follows trace retention.
+`routing_outcome_item.workflow_run_id`. The run's AI summary (`workflow_run_summary`) is removed by the
+database's `ON DELETE CASCADE` foreign key. Tasks are kept: they belong to the subject and are deleted with
+it. The run's trace follows trace retention.
 
 ## Data Not Covered by Retention
 

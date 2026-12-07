@@ -106,13 +106,15 @@ sources. Each event shows:
 Narrow the list with filter chips for **Event Type**, **Event Source**, **Ref** and **Actor** (the exact
 login, case-insensitive). Clicking an event's type, source or actor label adds it as a filter.
 
-Click any event row to open the event detail page. It has three tabs:
+Click any event row to open the event detail page. It has four tabs:
 
 - **Event** — the full typed payload. This is useful for verifying that the event source is producing the
   data you expect.
 - **Processing** — the event processing trail: one entry per subscription that evaluated the event, with
   its status, attempts and routing outcome (see [Step 2](#step-2-verify-a-subscription-matched)).
 - **Runs** — the workflow runs started from this event, by routing rules or manually.
+- **Lineage** — where the event led (see
+  [Following the Chain of Work](#following-the-chain-of-work-lineage)).
 
 Use **Run workflow…** on the event detail page to start any published workflow from the event by hand,
 for example to test a workflow against a real event. See
@@ -207,7 +209,7 @@ The subject detail page brings together all the information about a single subje
 
 A list of every workflow run on the subject, active and past, newest first. Click a run to open its detail
 page. Failed runs have a **Re-run** button that starts a new run of the latest published version of the
-workflow with the same title, labels and inputs (see
+workflow with the same title and labels; its inputs are resolved again (see
 [Re-running a Failed Run](workflows.md#re-running-a-failed-run)).
 
 ### Tasks Tab

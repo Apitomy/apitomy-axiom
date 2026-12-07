@@ -54,7 +54,7 @@ result, whichever direction was walked:
 | Relation             | From → to                                                                     |
 |----------------------|-------------------------------------------------------------------------------|
 | `triggered`          | event → trace, event → workflow run                                           |
-| `created`            | trace / workflow run / task → task                                            |
+| `created`            | trace / workflow run / task / event → task                                    |
 | `resumed`            | event → workflow run it resumed                                               |
 | `produced`           | trace or event → outcome item (e.g. `no-match`)                               |
 | `part-of`            | owning workflow run → its trace (only when a trace is the root)               |

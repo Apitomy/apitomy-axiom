@@ -107,8 +107,8 @@ failure passes through a rule. To find the stack trace for a trace ID, grep the 
 | Entry point                                        | Keys                                                  |
 |----------------------------------------------------|-------------------------------------------------------|
 | `EventStreamOrchestrator`, per event and ledger retry | `eventId`; per routing rule also `traceId` once the started run's trace exists |
-| `TaskExecutionService.executeTask`, `onTaskCompleted`, `failTask` | `traceId`, `eventId`, `subjectId`, `taskId`, `workflowRunId` |
-| `ScriptExecutionService.executeScript` (incl. the async script body) | as for tasks                     |
+| `TaskExecutionService.executeTask`, `onTaskCompleted`, `completeHumanTask`, `failTask` (all via `taskLogContext`) | `traceId`, `eventId`, `subjectId`, `taskId`, `workflowRunId` |
+| `ScriptExecutionService.executeScript`, `NodeExecutionService.executeNode` (incl. the async body) | as for tasks |
 | `WorkflowExecutionService` start and advance (task completion, wait elapsed, event received) | `traceId`, `subjectId`, `workflowRunId` |
 | `CallerTraceFilter` (REST requests with a valid `X-Axiom-Trace-Id`) | `traceId`                           |
 
