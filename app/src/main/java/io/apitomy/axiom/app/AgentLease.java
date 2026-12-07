@@ -10,6 +10,18 @@ import io.apitomy.axiom.agents.spi.Agent;
  * @param agentEntityId   the database ID of the AgentEntity slot
  * @param agentEntityName the human-readable name of the agent slot
  * @param agent           the resolved Agent implementation
+ * @param leaseId         the ID of the {@code agent_lease} row backing this lease, or null when not persisted
  */
-public record AgentLease(Long agentEntityId, String agentEntityName, Agent agent) {
+public record AgentLease(Long agentEntityId, String agentEntityName, Agent agent, Long leaseId) {
+
+    /**
+     * Creates a lease without a backing lease row (used by tests and mocks).
+     *
+     * @param agentEntityId   the database ID of the AgentEntity slot
+     * @param agentEntityName the human-readable name of the agent slot
+     * @param agent           the resolved Agent implementation
+     */
+    public AgentLease(Long agentEntityId, String agentEntityName, Agent agent) {
+        this(agentEntityId, agentEntityName, agent, null);
+    }
 }

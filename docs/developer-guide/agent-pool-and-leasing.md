@@ -12,7 +12,7 @@ sits in the overall runtime see [Stack & Architecture](stack-and-architecture.md
 | Type | Module | Role |
 |------|--------|------|
 | `AgentPool` | `app` | `@ApplicationScoped` service that grants and releases leases |
-| `AgentLease` | `app` | Value record `(agentEntityId, agentEntityName, agent)` returned to the caller |
+| `AgentLease` | `app` | Value record `(agentEntityId, agentEntityName, agent, leaseId)` returned to the caller |
 | `AgentLeaseEntity` | `core` | Panache entity for the `agent_lease` table — the busy marker |
 | `AgentEntity` | `core` | A configured agent slot (`enabled`, `agentType`, `name`) |
 | `AgentCapabilityEntity` | `core` | Capability glob patterns of an agent slot |
@@ -26,12 +26,13 @@ slot's `agentType` when the lease is created. Several slots may share one `Agent
 
 ## The `agent_lease` Table
 
-Defined in `V1__baseline.sql` and mapped by `AgentLeaseEntity`:
+Defined in `V1__baseline.sql` (unique `agent_id` added by `V14__agent_lease_unique_agent.sql`) and mapped by
+`AgentLeaseEntity`:
 
 | Column | Type | Notes |
 |--------|------|-------|
 | `id` | `bigint` | Primary key, from `agent_lease_SEQ` (Panache default) |
-| `agent_id` | `bigint not null` | Foreign key to `agent (id)` |
+| `agent_id` | `bigint not null` | Foreign key to `agent (id)`; unique (`uk_agent_lease_agent_id`) |
 | `work_type` | `varchar(32) not null` | Workload kind: `task`, `run-summary`, or `general` when the caller passes null |
 | `work_id` | `bigint not null` | ID of the workload (task ID, run ID); `0` when the caller passes null |
 | `leased_at` | `timestamp(6) not null` | When the lease was granted |
@@ -55,7 +56,10 @@ returns `Optional<AgentLease>`. It never blocks. Resolution has two tiers and no
    match `capability` through `GlobMatcher.anyMatches` wins; a null `capability` matches any agent.
 
 `engine` restricts candidates to `agentType == engine`; a null or blank engine allows any type. On success
-`createLease` persists an `AgentLeaseEntity` and returns an `AgentLease` carrying the resolved `Agent`.
+`createLease` inserts an `AgentLeaseEntity` in its own `requiringNew` transaction and returns an `AgentLease`
+carrying the resolved `Agent` and the lease row's `leaseId`. If the insert violates the unique `agent_id`
+constraint (another caller leased the agent concurrently), the agent is treated as busy: tier 1 returns empty
+and tier 2 moves on to the next candidate.
 
 Current callers:
 
@@ -79,8 +83,9 @@ Two further rules shape throughput:
 - **Script and node action types never lease** — `doExecuteTask` hands `executionMode` `script` and `node`
   tasks to `ScriptExecutionService` and `NodeExecutionService` before the pool is consulted.
 
-The one-slot rule is enforced in application code (`isLeased` then insert); the table has no unique
-constraint on `agent_id`.
+The one-slot rule is enforced atomically by the unique constraint on `agent_lease.agent_id`; `isLeased` is
+only a fast pre-check. Leases are requested concurrently by `TaskQueuePoller`, `afterTaskFinished` callbacks
+and `RunSummaryService`, so the check alone is not enough.
 
 ---
 
@@ -119,8 +124,9 @@ by a different subject does not wake waiting tasks; they wait for the poller.
 
 ## Releasing a Lease
 
-`AgentPool.release(lease)` is `@Transactional`, ignores null, and deletes **all** `agent_lease` rows for
-`lease.agentEntityId()` (`delete("agentId", ...)`).
+`AgentPool.release(lease)` is `@Transactional`, ignores null, and deletes only the lease's own row
+(`delete("id", lease.leaseId())`), so releasing a stale lease never frees an agent that has been leased
+again. A lease without a `leaseId` (constructed by tests or mocks) falls back to deleting by `agentId`.
 
 In `TaskExecutionService` the lease is wrapped in a `releaseLease` `Runnable` guarded by an `AtomicBoolean`,
 so it is released exactly once on whichever path ends the task:

@@ -7,8 +7,10 @@ import io.apitomy.axiom.core.entities.AgentEntity;
 import io.apitomy.axiom.core.entities.AgentLeaseEntity;
 import io.apitomy.axiom.core.util.GlobMatcher;
 import jakarta.enterprise.context.ApplicationScoped;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.jboss.logging.Logger;
 
 import java.time.Instant;
@@ -68,7 +70,7 @@ public class AgentPool {
         if (agentEntityId != null) {
             AgentEntity agent = AgentEntity.findById(agentEntityId);
             if (agent != null && agent.enabled && matchesEngine(agent, engine)) {
-                return isLeased(agent.id) ? Optional.empty() : Optional.of(createLease(agent, workloadType, workloadId));
+                return isLeased(agent.id) ? Optional.empty() : createLease(agent, workloadType, workloadId);
             }
         }
 
@@ -80,7 +82,10 @@ public class AgentPool {
             }
             List<String> capabilities = AgentCapabilityEntity.findCapabilities(agent.id);
             if (capability == null || GlobMatcher.anyMatches(capabilities, capability)) {
-                return Optional.of(createLease(agent, workloadType, workloadId));
+                Optional<AgentLease> lease = createLease(agent, workloadType, workloadId);
+                if (lease.isPresent()) {
+                    return lease;
+                }
             }
         }
 
@@ -115,7 +120,8 @@ public class AgentPool {
 
     /**
      * Releases a previously acquired lease, making the agent slot available
-     * for new work items.
+     * for new work items. Only the lease's own row is deleted, so releasing a
+     * stale lease never frees an agent that has since been leased again.
      *
      * @param lease the lease to release
      */
@@ -124,7 +130,9 @@ public class AgentPool {
         if (lease == null) {
             return;
         }
-        long deleted = AgentLeaseEntity.delete("agentId", lease.agentEntityId());
+        long deleted = lease.leaseId() != null
+                ? AgentLeaseEntity.delete("id", lease.leaseId())
+                : AgentLeaseEntity.delete("agentId", lease.agentEntityId());
         if (deleted > 0) {
             LOG.infof("Released agent '%s' (ID: %d)",
                     lease.agentEntityName(), lease.agentEntityId());
@@ -142,29 +150,51 @@ public class AgentPool {
     }
 
     /**
-     * Creates a lease for an agent to execute a workload.
+     * Creates a lease for an agent to execute a workload. The lease row is inserted and committed in its own
+     * transaction; the unique constraint on {@code agent_lease.agent_id} makes the insert fail when another
+     * caller leased the agent concurrently, in which case the agent is treated as busy.
      *
      * @param agentEntity  the agent entity to lease
      * @param workloadType the type of workload (e.g. "task")
      * @param workloadId   the ID of the workload being executed
-     * @return the created AgentLease
+     * @return the created AgentLease, or empty if the agent was leased concurrently
      */
-    private AgentLease createLease(AgentEntity agentEntity, String workloadType, Long workloadId) {
-        // Determine the agent type from the entity
+    private Optional<AgentLease> createLease(AgentEntity agentEntity, String workloadType, Long workloadId) {
         String resolvedType = agentEntity.agentType;
         Agent agent = agentRegistry.getAgent(resolvedType);
+        Long agentId = agentEntity.id;
 
-        // Create the lease row
-        AgentLeaseEntity lease = new AgentLeaseEntity();
-        lease.agentId = agentEntity.id;
-        lease.workType = workloadType != null ? workloadType : "general";
-        lease.workId = workloadId != null ? workloadId : 0L;
-        lease.leasedAt = Instant.now();
-        lease.persist();
+        Long leaseId;
+        try {
+            leaseId = QuarkusTransaction.requiringNew().call(() -> {
+                AgentLeaseEntity lease = new AgentLeaseEntity();
+                lease.agentId = agentId;
+                lease.workType = workloadType != null ? workloadType : "general";
+                lease.workId = workloadId != null ? workloadId : 0L;
+                lease.leasedAt = Instant.now();
+                lease.persistAndFlush();
+                return lease.id;
+            });
+        } catch (RuntimeException e) {
+            if (isConstraintViolation(e)) {
+                LOG.debugf("Agent '%s' (ID: %d) was leased concurrently", agentEntity.name, agentId);
+                return Optional.empty();
+            }
+            throw e;
+        }
 
         LOG.infof("Leased agent '%s' (ID: %d, type: %s) for workload '%s:%d'",
-                agentEntity.name, agentEntity.id, resolvedType, workloadType, workloadId);
-        return new AgentLease(agentEntity.id, agentEntity.name, agent);
+                agentEntity.name, agentId, resolvedType, workloadType, workloadId);
+        return Optional.of(new AgentLease(agentId, agentEntity.name, agent, leaseId));
+    }
+
+    private static boolean isConstraintViolation(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof ConstraintViolationException) {
+                return true;
+            }
+        }
+        return false;
     }
 
 }
