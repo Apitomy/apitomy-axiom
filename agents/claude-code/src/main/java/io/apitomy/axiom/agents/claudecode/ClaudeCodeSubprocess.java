@@ -36,7 +36,8 @@ public class ClaudeCodeSubprocess {
     private final Consumer<String> streamListener;
     private final ExecutionLogBuilder logBuilder;
 
-    private Process process;
+    private volatile Process process;
+    private volatile boolean cancelled;
 
     private volatile Double streamCostUsd;
     private volatile Long streamInputTokens;
@@ -89,7 +90,9 @@ public class ClaudeCodeSubprocess {
      * Kills the running subprocess, if any.
      */
     public void kill() {
-        if (process != null && process.isAlive()) {
+        cancelled = true;
+        Process current = process;
+        if (current != null && current.isAlive()) {
             LOG.warn("Killing Claude Code subprocess");
             destroyProcessTree();
         }
@@ -124,6 +127,11 @@ public class ClaudeCodeSubprocess {
         // stdin stays a pipe that start() closes at once: end-of-input on
         // every OS (there is no /dev/null on Windows).
         process = BoundedProcessRunner.start(pb);
+        if (cancelled) {
+            // kill() arrived before the process existed: honour it now.
+            LOG.warn("Claude Code subprocess cancelled before start, killing");
+            destroyProcessTree();
+        }
 
         StringBuilder lastResultLine = new StringBuilder();
         StringBuilder stderrContent = new StringBuilder();

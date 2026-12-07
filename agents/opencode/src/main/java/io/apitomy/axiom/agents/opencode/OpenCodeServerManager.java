@@ -33,7 +33,9 @@ public class OpenCodeServerManager {
 
     private Process serverProcess;
     private OpenCodeClient client;
-    private int restartAttempts = 0;
+
+    /** Maximum time to wait for a launched server to report healthy; overridable in tests. */
+    long healthTimeoutMs = 30_000;
 
     /**
      * Creates a new server manager for the given host and port.
@@ -68,52 +70,100 @@ public class OpenCodeServerManager {
     }
 
     /**
-     * Starts the OpenCode server process.
+     * Starts the OpenCode server process, retrying with exponential backoff up to
+     * {@value #MAX_RESTART_ATTEMPTS} attempts. Each failed attempt's process is killed before the
+     * next one so it cannot leak or hold the port. Retrying stops at once if the thread is
+     * interrupted. The attempt budget is per call, so a later {@link #ensureRunning()} tries again.
+     *
+     * @throws IllegalStateException if the server cannot be started or the thread is interrupted
      */
     private void start() {
-        if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
-            throw new IllegalStateException(
-                    "OpenCode server failed to start after " + MAX_RESTART_ATTEMPTS + " attempts");
-        }
-
-        try {
-            axiomLaunched = false;
-            activePort = selectLaunchPort();
-            LOG.infof("Starting OpenCode server on %s:%d", hostname, activePort);
-            ProcessBuilder pb = new ProcessBuilder(
-                    "opencode", "serve",
-                    "--port", String.valueOf(activePort),
-                    "--hostname", hostname
-            );
-            // Nothing reads the server's output, so discard it: an unread pipe
-            // fills up and blocks the server once it has logged enough.
-            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-            // Inherit environment (API keys, etc.). stdin stays a pipe that
-            // start() closes at once: end-of-input on every OS, unlike /dev/null.
-
-            serverProcess = BoundedProcessRunner.start(pb);
-            client = new OpenCodeClient(hostname, activePort);
-
-            // Wait for server to become healthy
-            waitForHealthy();
-            axiomLaunched = true;
-            restartAttempts = 0;
-            LOG.infof("OpenCode server started (PID: %d, version: %s)",
-                    serverProcess.pid(), client.getVersion());
-
-        } catch (Exception e) {
-            restartAttempts++;
-            long backoff = INITIAL_BACKOFF_MS * (1L << (restartAttempts - 1));
-            LOG.errorf(e, "Failed to start OpenCode server (attempt %d/%d), retrying in %dms",
-                    restartAttempts, MAX_RESTART_ATTEMPTS, backoff);
-            try {
-                Thread.sleep(backoff);
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
+        Exception lastFailure = null;
+        for (int attempt = 1; attempt <= MAX_RESTART_ATTEMPTS; attempt++) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException("Interrupted while starting OpenCode server", lastFailure);
             }
-            start(); // recursive retry with backoff
+            try {
+                axiomLaunched = false;
+                activePort = selectLaunchPort();
+                LOG.infof("Starting OpenCode server on %s:%d", hostname, activePort);
+                serverProcess = launchProcess(activePort);
+                client = new OpenCodeClient(hostname, activePort);
+
+                // Wait for server to become healthy
+                waitForHealthy();
+                axiomLaunched = true;
+                LOG.infof("OpenCode server started (PID: %d, version: %s)",
+                        serverProcess.pid(), client.getVersion());
+                return;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                discardFailedProcess();
+                throw new IllegalStateException("Interrupted while starting OpenCode server", e);
+            } catch (Exception e) {
+                discardFailedProcess();
+                lastFailure = e;
+                if (attempt == MAX_RESTART_ATTEMPTS) {
+                    break;
+                }
+                long backoff = INITIAL_BACKOFF_MS * (1L << (attempt - 1));
+                LOG.errorf(e, "Failed to start OpenCode server (attempt %d/%d), retrying in %dms",
+                        attempt, MAX_RESTART_ATTEMPTS, backoff);
+                try {
+                    backoff(backoff);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while starting OpenCode server", ie);
+                }
+            }
         }
+        throw new IllegalStateException(
+                "OpenCode server failed to start after " + MAX_RESTART_ATTEMPTS + " attempts", lastFailure);
+    }
+
+    /**
+     * Kills the process tree of a failed start attempt and forgets it.
+     */
+    private void discardFailedProcess() {
+        if (serverProcess != null) {
+            BoundedProcessRunner.killTree(serverProcess);
+        }
+        serverProcess = null;
+        client = null;
+        axiomLaunched = false;
+    }
+
+    /**
+     * Launches the {@code opencode serve} process on the given port.
+     *
+     * @param launchPort the port to serve on
+     * @return the started process
+     * @throws IOException if the process cannot be started
+     */
+    Process launchProcess(int launchPort) throws IOException {
+        ProcessBuilder pb = new ProcessBuilder(
+                "opencode", "serve",
+                "--port", String.valueOf(launchPort),
+                "--hostname", hostname
+        );
+        // Nothing reads the server's output, so discard it: an unread pipe
+        // fills up and blocks the server once it has logged enough.
+        pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+        // Inherit environment (API keys, etc.). stdin stays a pipe that
+        // start() closes at once: end-of-input on every OS, unlike /dev/null.
+
+        return BoundedProcessRunner.start(pb);
+    }
+
+    /**
+     * Sleeps for the retry backoff period.
+     *
+     * @param millis the backoff in milliseconds
+     * @throws InterruptedException if interrupted while sleeping
+     */
+    void backoff(long millis) throws InterruptedException {
+        Thread.sleep(millis);
     }
 
     /**
@@ -165,9 +215,9 @@ public class OpenCodeServerManager {
      * @throws InterruptedException if the thread is interrupted while waiting
      */
     private void waitForHealthy() throws InterruptedException {
-        int maxWaitMs = 30_000;
+        long maxWaitMs = healthTimeoutMs;
         int intervalMs = 500;
-        int waited = 0;
+        long waited = 0;
 
         while (waited < maxWaitMs) {
             // Check our own process first so a server that already holds the port is never

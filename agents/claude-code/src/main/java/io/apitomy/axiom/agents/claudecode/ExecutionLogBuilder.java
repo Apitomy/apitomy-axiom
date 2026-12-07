@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 /**
  * Accumulates a human-readable execution log during Claude Code subprocess
  * execution. Thread-safe — methods may be called from stdout and stderr
- * reader threads concurrently.
+ * reader threads concurrently; each method appends its entry atomically.
  */
 public class ExecutionLogBuilder {
 
@@ -26,7 +26,7 @@ public class ExecutionLogBuilder {
      * @param actionType the action type name, or null when unknown
      * @param startTime when execution started
      */
-    public void header(Long taskId, String actionType, Instant startTime) {
+    public synchronized void header(Long taskId, String actionType, Instant startTime) {
         log.append("=== ").append(taskId != null ? "Task " + taskId : "Execution");
         if (actionType != null && !actionType.isBlank()) {
             log.append(" (").append(actionType).append(")");
@@ -39,7 +39,7 @@ public class ExecutionLogBuilder {
      *
      * @param prompt the prompt text sent to Claude Code
      */
-    public void prompt(String prompt) {
+    public synchronized void prompt(String prompt) {
         log.append("=== Prompt ===\n");
         log.append(prompt).append("\n\n");
     }
@@ -49,7 +49,7 @@ public class ExecutionLogBuilder {
      *
      * @param systemPrompt the system prompt sent to Claude Code
      */
-    public void systemPrompt(String systemPrompt) {
+    public synchronized void systemPrompt(String systemPrompt) {
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             log.append("=== System Prompt ===\n");
             log.append(systemPrompt).append("\n\n");
@@ -61,7 +61,7 @@ public class ExecutionLogBuilder {
      *
      * @param tools the list of allowed tool patterns
      */
-    public void allowedTools(List<String> tools) {
+    public synchronized void allowedTools(List<String> tools) {
         log.append("=== Allowed Tools ===\n");
         if (tools == null || tools.isEmpty()) {
             log.append("(none — no tool restrictions)\n\n");
@@ -78,7 +78,7 @@ public class ExecutionLogBuilder {
      *
      * @param env the environment variable map
      */
-    public void environment(Map<String, String> env) {
+    public synchronized void environment(Map<String, String> env) {
         log.append("=== Environment Variables ===\n");
         if (env == null || env.isEmpty()) {
             log.append("(none)\n\n");
@@ -94,7 +94,7 @@ public class ExecutionLogBuilder {
      *
      * @param cmdLine the full command line as a list of arguments
      */
-    public void command(List<String> cmdLine) {
+    public synchronized void command(List<String> cmdLine) {
         log.append("=== Command ===\n");
         if (cmdLine.isEmpty()) {
             log.append("(empty)\n\n");
@@ -124,7 +124,7 @@ public class ExecutionLogBuilder {
      * @param toolName the tool being called
      * @param input the full tool input (typically JSON)
      */
-    public void toolCall(String toolName, String input) {
+    public synchronized void toolCall(String toolName, String input) {
         log.append(timestamp())
                 .append(" Tool call: ").append(toolName).append("\n");
         if (input != null && !input.isBlank()) {
@@ -139,7 +139,7 @@ public class ExecutionLogBuilder {
      * @param isError whether the tool execution failed
      * @param preview preview of the result or error
      */
-    public void toolResult(String toolName, boolean isError, String preview) {
+    public synchronized void toolResult(String toolName, boolean isError, String preview) {
         if (isError) {
             log.append(timestamp())
                     .append(" Tool FAILED: ").append(toolName)
@@ -157,7 +157,7 @@ public class ExecutionLogBuilder {
      *
      * @param text the full assistant text output
      */
-    public void text(String text) {
+    public synchronized void text(String text) {
         log.append(timestamp())
                 .append(" Text: ").append(text != null ? text : "")
                 .append("\n");
@@ -168,7 +168,7 @@ public class ExecutionLogBuilder {
      *
      * @param line the stderr output line
      */
-    public void stderr(String line) {
+    public synchronized void stderr(String line) {
         log.append(timestamp())
                 .append(" [stderr] ").append(truncate(line, 300))
                 .append("\n");
@@ -182,7 +182,7 @@ public class ExecutionLogBuilder {
      * @param costUsd cost in USD
      * @param durationMs execution duration in milliseconds
      */
-    public void result(String subtype, int turns, double costUsd, long durationMs) {
+    public synchronized void result(String subtype, int turns, double costUsd, long durationMs) {
         log.append(timestamp())
                 .append(" Result: ").append(subtype)
                 .append(" (turns=").append(turns)
@@ -200,7 +200,7 @@ public class ExecutionLogBuilder {
      * @param outputTokens output tokens produced
      * @param duration total wall-clock duration
      */
-    public void footer(String status, Double costUsd, Long inputTokens,
+    public synchronized void footer(String status, Double costUsd, Long inputTokens,
                        Long outputTokens, Duration duration) {
         log.append("\n=== ").append(status).append(" ===\n");
         log.append("Status: ").append(status).append("\n");
@@ -222,7 +222,7 @@ public class ExecutionLogBuilder {
      *
      * @return the complete execution log
      */
-    public String build() {
+    public synchronized String build() {
         return log.toString();
     }
 

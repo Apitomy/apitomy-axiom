@@ -255,12 +255,13 @@ public class OpenCodeAgent implements Agent {
 
         return CompletableFuture.supplyAsync(() -> {
             String sessionId = null;
+            OpenCodeClient client = null;
             try {
                 // Resolve and validate the model before doing any work
                 String model = resolveModel(request);
                 OpenCodeClient.validateModel(model);
 
-                OpenCodeClient client = getOrStartServer();
+                client = getOrStartServer();
 
                 // Create session (use the caller's configured timeout so this
                 // doesn't spuriously time out under server load -- see
@@ -319,9 +320,30 @@ public class OpenCodeAgent implements Agent {
                 }
                 LOG.errorf(e, "OpenCode prompt execution failed (session: %s, directory: %s)",
                         sessionId, directory);
+                abortQuietly(client, sessionId, directory);
                 return failureResult(e, sessionId, directory);
             }
         });
+    }
+
+    /**
+     * Aborts a session whose prompt failed (e.g. timed out) so it does not keep running on the
+     * OpenCode server. Never throws: failures are logged.
+     *
+     * @param client    the client the session was created on, or null
+     * @param sessionId the session to abort, or null if none was created
+     * @param directory the session's working directory, or null
+     */
+    private void abortQuietly(OpenCodeClient client, String sessionId, String directory) {
+        if (client == null || sessionId == null) {
+            return;
+        }
+        try {
+            client.abortSession(sessionId, directory);
+        } catch (Exception abortError) {
+            LOG.warnf("Failed to abort OpenCode session %s after failure: %s",
+                    sessionId, abortError.getMessage());
+        }
     }
 
     /**

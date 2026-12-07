@@ -47,6 +47,9 @@ public class CopilotSubprocess {
     private volatile boolean sawResultEvent;
     private volatile String streamModel;
 
+    private volatile boolean cancelled;
+
+    /** Execution log; appended from the stdout and stderr reader threads, so guarded by itself. */
     private final StringBuilder log = new StringBuilder();
 
     /**
@@ -85,7 +88,9 @@ public class CopilotSubprocess {
      * Kills the running subprocess, if any.
      */
     public void kill() {
-        if (process != null && process.isAlive()) {
+        cancelled = true;
+        Process current = process;
+        if (current != null && current.isAlive()) {
             LOG.warn("Killing Copilot CLI subprocess");
             destroyProcessTree();
         }
@@ -95,9 +100,9 @@ public class CopilotSubprocess {
         Instant startTime = Instant.now();
         LOG.infof("Launching Copilot CLI");
 
-        log.append("=== Command ===\n").append(String.join(" ",
-                command.stream().map(a -> a.contains(" ") ? "\"" + a + "\"" : a).toList()))
-                .append("\n\n=== Execution ===\n");
+        appendLog("=== Command ===\n" + String.join(" ",
+                command.stream().map(a -> a.contains(" ") ? "\"" + a + "\"" : a).toList())
+                + "\n\n=== Execution ===\n");
 
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(false);
@@ -113,6 +118,11 @@ public class CopilotSubprocess {
         // stdin stays a pipe that start() closes at once: end-of-input on
         // every OS (there is no /dev/null on Windows).
         process = BoundedProcessRunner.start(pb);
+        if (cancelled) {
+            // kill() arrived before the process existed: honour it now.
+            LOG.warn("Copilot CLI subprocess cancelled before start, killing");
+            destroyProcessTree();
+        }
 
         StringBuilder stderrContent = new StringBuilder();
 
@@ -135,7 +145,7 @@ public class CopilotSubprocess {
                 while ((line = reader.readLine()) != null) {
                     stderrContent.append(line).append("\n");
                     LOG.debugf("Copilot CLI stderr: %s", line);
-                    log.append(timestamp()).append(" [stderr] ").append(line).append("\n");
+                    appendLog(timestamp() + " [stderr] " + line + "\n");
                 }
             } catch (IOException e) {
                 LOG.warnf("Error reading Copilot CLI stderr: %s", e.getMessage());
@@ -146,9 +156,9 @@ public class CopilotSubprocess {
         if (!completed) {
             LOG.warnf("Copilot CLI subprocess timed out after %s", timeout);
             destroyProcessTree();
-            log.append("\n=== Timed Out ===\n");
+            appendLog("\n=== Timed Out ===\n");
             return new CopilotResult("Process timed out after " + timeout,
-                    null, null, null, null, 124, log.toString(), streamModel);
+                    null, null, null, null, 124, logText(), streamModel);
         }
 
         destroyProcessTree();
@@ -167,9 +177,9 @@ public class CopilotSubprocess {
                 error = lastAssistantMessage != null ? lastAssistantMessage
                         : "Process exited with code " + exitCode;
             }
-            log.append("\n=== Failed (exit ").append(exitCode).append(") ===\n");
+            appendLog("\n=== Failed (exit " + exitCode + ") ===\n");
             return new CopilotResult(error, resultSessionId, null, null, lastOutputTokens,
-                    exitCode, log.toString(), streamModel);
+                    exitCode, logText(), streamModel);
         }
 
         String result = lastAssistantMessage != null ? lastAssistantMessage : "";
@@ -177,12 +187,11 @@ public class CopilotSubprocess {
         // non-zero exit code, prefer that as the authoritative status.
         int finalExitCode = sawResultEvent && resultExitCode >= 0 ? resultExitCode : exitCode;
 
-        log.append("\n=== Completed ===\nStatus: ")
-                .append(finalExitCode == 0 ? "Completed" : "Failed")
-                .append("\nDuration: ").append(duration.toSeconds()).append("s\n");
+        appendLog("\n=== Completed ===\nStatus: " + (finalExitCode == 0 ? "Completed" : "Failed")
+                + "\nDuration: " + duration.toSeconds() + "s\n");
 
         return new CopilotResult(result, resultSessionId, null, null, lastOutputTokens,
-                finalExitCode, log.toString(), streamModel);
+                finalExitCode, logText(), streamModel);
     }
 
     /**
@@ -206,7 +215,7 @@ public class CopilotSubprocess {
                         String preview = content.length() > 150
                                 ? content.substring(0, 147) + "..." : content;
                         LOG.tracef("  [copilot] Message: %s", preview);
-                        log.append(timestamp()).append(" Message: ").append(content).append("\n");
+                        appendLog(timestamp() + " Message: " + content + "\n");
                     }
                     if (data.has("outputTokens")) {
                         lastOutputTokens = data.get("outputTokens").asLong();
@@ -216,7 +225,7 @@ public class CopilotSubprocess {
                     JsonNode data = node.path("data");
                     String toolName = data.path("name").asString(data.path("toolName").asString("?"));
                     LOG.tracef("  [copilot] Tool call: %s", toolName);
-                    log.append(timestamp()).append(" Tool call: ").append(toolName).append("\n");
+                    appendLog(timestamp() + " Tool call: " + toolName + "\n");
                 }
                 case "result" -> {
                     // Unlike other event types, "result" carries exitCode and
@@ -226,8 +235,7 @@ public class CopilotSubprocess {
                     resultSessionId = node.path("sessionId").asString(null);
                     LOG.tracef("  [copilot] Result: exitCode=%d, sessionId=%s",
                             resultExitCode, resultSessionId);
-                    log.append(timestamp()).append(" Result: exitCode=")
-                            .append(resultExitCode).append("\n");
+                    appendLog(timestamp() + " Result: exitCode=" + resultExitCode + "\n");
                 }
                 case "session.info" -> {
                     String message = node.path("data").path("message").asString(null);
@@ -271,6 +279,28 @@ public class CopilotSubprocess {
             future.cancel(true);
         } catch (ExecutionException e) {
             LOG.warnf(e.getCause(), "Error in %s reader", name);
+        }
+    }
+
+    /**
+     * Appends one complete entry to the execution log atomically.
+     *
+     * @param entry the text to append
+     */
+    private void appendLog(String entry) {
+        synchronized (log) {
+            log.append(entry);
+        }
+    }
+
+    /**
+     * Returns a snapshot of the execution log.
+     *
+     * @return the log text so far
+     */
+    private String logText() {
+        synchronized (log) {
+            return log.toString();
         }
     }
 

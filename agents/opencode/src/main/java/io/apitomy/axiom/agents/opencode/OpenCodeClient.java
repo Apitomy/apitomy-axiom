@@ -65,6 +65,9 @@ public class OpenCodeClient {
                 return body.path("healthy").asBoolean(false);
             }
             return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         } catch (Exception e) {
             LOG.tracef("Health check failed: %s", e.getMessage());
             return false;
@@ -135,8 +138,7 @@ public class OpenCodeClient {
         // connection to the opencode (Bun) server, even though the server
         // processed the request and responded in milliseconds. A dedicated
         // client avoids reusing a possibly-stale connection.
-        HttpResponse<String> response = freshClient(timeoutSeconds)
-                .send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendWithFreshClient(request, timeoutSeconds);
         if (response.statusCode() != 200 && response.statusCode() != 201) {
             throw new IOException("Failed to create session: HTTP " + response.statusCode()
                     + " — " + describeError(response.body()));
@@ -224,8 +226,7 @@ public class OpenCodeClient {
 
         // See createSession() — use a dedicated client to avoid a hang on a
         // stale pooled connection during this (often long-running) call.
-        HttpResponse<String> response = freshClient(timeoutSeconds)
-                .send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendWithFreshClient(request, timeoutSeconds);
         if (response.statusCode() != 200) {
             throw new IOException("Prompt failed: HTTP " + response.statusCode()
                     + " — " + truncate(describeError(response.body()), 1000));
@@ -260,6 +261,28 @@ public class OpenCodeClient {
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(Math.min(timeoutSeconds, 10)))
                 .build();
+    }
+
+    /**
+     * Sends a request on a {@link #freshClient(int) single-use client} and shuts that client down
+     * afterwards, so its selector thread and connection are released instead of lingering until GC.
+     * {@code shutdownNow()} is used rather than {@code close()} so a failed or timed-out request
+     * never blocks the caller waiting for the exchange to drain.
+     *
+     * @param request        the request to send
+     * @param timeoutSeconds the request timeout, used to bound the connect timeout
+     * @return the response with a string body
+     * @throws IOException          if the HTTP request fails
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private HttpResponse<String> sendWithFreshClient(HttpRequest request, int timeoutSeconds)
+            throws IOException, InterruptedException {
+        HttpClient client = freshClient(timeoutSeconds);
+        try {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        } finally {
+            client.shutdownNow();
+        }
     }
 
     /**
