@@ -661,7 +661,7 @@ function TasksTab({ tasks, subjectId, agentNames, onRefresh }: {
                         <Th>Created</Th>
                         <Th>Completed</Th>
                         <Th>Trace</Th>
-                        <Th />
+                        <Th screenReaderText="Actions" />
                     </Tr>
                 </Thead>
                 <Tbody>

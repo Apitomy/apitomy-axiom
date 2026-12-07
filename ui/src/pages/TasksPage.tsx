@@ -209,7 +209,7 @@ export function TasksPage() {
                                 <Th>Model</Th>
                                 <Th>Created</Th>
                                 <Th>Completed</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

@@ -233,7 +233,7 @@ export function EventStreamPage() {
                     <Table aria-label="Event Stream" variant="compact">
                         <Thead>
                             <Tr>
-                                <Th style={{ width: "40px" }}></Th>
+                                <Th style={{ width: "40px" }} screenReaderText="Match" />
                                 <Th>Time</Th>
                                 <Th>Source</Th>
                                 <Th>Event Source</Th>

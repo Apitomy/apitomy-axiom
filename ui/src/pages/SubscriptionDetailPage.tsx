@@ -869,7 +869,7 @@ function RoutingTab({ routing, setRouting }: {
                         <Tr>
                             <Th>Destination Type</Th>
                             <Th>Configuration</Th>
-                            <Th style={{ width: "60px" }} />
+                            <Th style={{ width: "60px" }} screenReaderText="Actions" />
                         </Tr>
                     </Thead>
                     <Tbody>

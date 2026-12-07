@@ -93,7 +93,7 @@ export function ToolsetsPage() {
                                 <Th>Name</Th>
                                 <Th>Description</Th>
                                 <Th>Tools</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

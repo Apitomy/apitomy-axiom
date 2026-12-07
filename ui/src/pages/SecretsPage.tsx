@@ -171,7 +171,7 @@ export function SecretsPage() {
                                 <Th>Description</Th>
                                 <Th>Expires</Th>
                                 <Th>Value</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

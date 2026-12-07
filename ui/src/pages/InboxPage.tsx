@@ -301,7 +301,7 @@ export function InboxPage() {
                                 <Th>Workflow</Th>
                                 <Th>Run</Th>
                                 <Th>Created</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

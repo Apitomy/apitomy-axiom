@@ -237,7 +237,7 @@ export function ActionTypesPage() {
                                 <Th>Mode</Th>
                                 <Th>Labels</Th>
                                 <Th>Tools</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

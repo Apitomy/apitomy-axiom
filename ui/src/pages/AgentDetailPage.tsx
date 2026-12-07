@@ -488,7 +488,7 @@ function TaskHistoryTab({ tasks, totalCount, page, perPage, filterActionType, fi
                             <Th>Status</Th>
                             <Th>Created</Th>
                             <Th>Completed</Th>
-                            <Th />
+                            <Th screenReaderText="Actions" />
                         </Tr>
                     </Thead>
                     <Tbody>

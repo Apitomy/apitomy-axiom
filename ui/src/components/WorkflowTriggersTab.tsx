@@ -81,7 +81,7 @@ export function WorkflowTriggersTab({ definitionId }: { definitionId: number }) 
                             <Th>Next run</Th>
                             <Th>Last run</Th>
                             <Th>Last outcome</Th>
-                            <Th />
+                            <Th screenReaderText="Actions" />
                         </Tr>
                     </Thead>
                     <Tbody>

@@ -189,7 +189,7 @@ export function DashboardsPage() {
                                 <Th>Labels</Th>
                                 <Th>Widgets</Th>
                                 <Th>Last Updated</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>
