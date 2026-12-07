@@ -59,9 +59,10 @@ below 10 seconds behave like 10 seconds.
 - **Repositories.** One `owner/repo` per line. A line not in that form is reported in the poll log
   (`Invalid repo format: ...`) and the other repositories are still polled. A source with no repositories
   logs `No repositories configured` and polls nothing.
-- **Authentication.** The token comes from the selected secret. With **Default (auto-detect)**, or if the
-  selected secret does not exist, Axiom uses the secret named `GH_TOKEN`, then `GITHUB_TOKEN`, then the
-  `GH_TOKEN` and `GITHUB_TOKEN` environment variables of the Axiom process.
+- **Authentication.** The token comes from the selected secret. With **Default (auto-detect)**, Axiom uses
+  the secret named `GH_TOKEN`, then `GITHUB_TOKEN`, then the `GH_TOKEN` and `GITHUB_TOKEN` environment
+  variables of the Axiom process. If the selected secret does not exist, or the secret found has expired,
+  the poll fails with `Invalid GitHub credentials` in the poll log; there is no fallback.
 
 Each poll reads the repository's recent activity from the GitHub events API. Events that are already in the
 stream are skipped, so a restart does not create duplicates.
@@ -74,9 +75,10 @@ stream are skipped, so a restart does not create duplicates.
   the address, or choose **Secret** and pick an existing secret that holds it (it is stored as
   `${secret:NAME}`; a secret that no longer exists is shown as **NAME (does not exist)**). The form cannot be
   saved while the field holds an invalid address.
-- **Authentication Secret.** The secret holding the Jira API token. With **Default (auto-detect)**, or if
-  the selected secret does not exist, Axiom uses the secret named `JIRA_API_TOKEN`, then the
-  `JIRA_API_TOKEN` environment variable.
+- **Authentication Secret.** The secret holding the Jira API token. With **Default (auto-detect)**, Axiom
+  uses the secret named `JIRA_API_TOKEN`, then the `JIRA_API_TOKEN` environment variable. If the selected
+  secret does not exist, or the secret found has expired, the poll fails with `Invalid Jira credentials` in
+  the poll log; there is no fallback.
 
 Older Jira sources that keep `email:api_token` in the authentication secret and have no **Jira Email**
 still work.

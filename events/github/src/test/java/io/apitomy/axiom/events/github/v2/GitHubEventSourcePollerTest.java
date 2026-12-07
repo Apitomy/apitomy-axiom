@@ -5,7 +5,11 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import io.apitomy.axiom.core.entities.EventSourceEntity;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
+import io.apitomy.axiom.core.services.EnvironmentResolver;
+import io.apitomy.axiom.core.services.ExpiredSecretException;
+import io.apitomy.axiom.core.services.MissingSecretException;
 import io.apitomy.axiom.events.core.ApiResult;
 import io.apitomy.axiom.events.core.EventStreamService;
 import io.apitomy.axiom.events.core.IngestTally;
@@ -14,6 +18,7 @@ import io.apitomy.axiom.events.github.v2.GitHubEventsApiClient.EventsPollResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,9 +26,11 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Unit tests for {@link GitHubEventSourcePoller}: events already in the event stream are skipped before any
@@ -276,6 +283,67 @@ class GitHubEventSourcePollerTest {
             }
             return invalidIds.contains(event.sourceEventId())
                     ? PersistOutcome.PERSISTED_INVALID : PersistOutcome.PERSISTED;
+        }
+    }
+
+    @Test
+    void token_configuredSecret_isResolved() {
+        poller.environmentResolver = new StubResolver(Map.of("MY_GH", "tok"), Set.of());
+
+        assertEquals("tok", poller.resolveToken(source("MY_GH")));
+    }
+
+    @Test
+    void token_expiredConfiguredSecret_throws() {
+        poller.environmentResolver = new StubResolver(Map.of("MY_GH", "tok"), Set.of("MY_GH"));
+
+        assertThrows(ExpiredSecretException.class, () -> poller.resolveToken(source("MY_GH")));
+    }
+
+    @Test
+    void token_missingConfiguredSecret_throwsInsteadOfFallingBack() {
+        poller.environmentResolver = new StubResolver(Map.of("GH_TOKEN", "default"), Set.of());
+
+        assertThrows(MissingSecretException.class, () -> poller.resolveToken(source("DELETED")));
+    }
+
+    @Test
+    void token_noConfiguredSecret_usesDefaultSecret() {
+        poller.environmentResolver = new StubResolver(Map.of("GITHUB_TOKEN", "default"), Set.of());
+
+        assertEquals("default", poller.resolveToken(source(null)));
+    }
+
+    @Test
+    void token_expiredDefaultSecret_throws() {
+        poller.environmentResolver = new StubResolver(Map.of("GH_TOKEN", "default"), Set.of("GH_TOKEN"));
+
+        assertThrows(ExpiredSecretException.class, () -> poller.resolveToken(source(null)));
+    }
+
+    private static EventSourceEntity source(String secretName) {
+        EventSourceEntity es = new EventSourceEntity();
+        es.id = SOURCE_ID;
+        es.secretName = secretName;
+        return es;
+    }
+
+    /** Resolver stub backed by an in-memory map; names in {@code expired} are treated as expired. */
+    static class StubResolver extends EnvironmentResolver {
+        private final Map<String, String> secrets;
+        private final Set<String> expired;
+
+        StubResolver(Map<String, String> secrets, Set<String> expired) {
+            this.secrets = secrets;
+            this.expired = expired;
+        }
+
+        @Override
+        public String resolveSecretIfPresent(String name) {
+            if (expired.contains(name)) {
+                throw new ExpiredSecretException(name, Instant.EPOCH);
+            }
+            return secrets.get(name);
         }
     }
 }
