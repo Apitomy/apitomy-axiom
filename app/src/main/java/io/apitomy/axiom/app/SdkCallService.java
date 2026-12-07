@@ -15,9 +15,11 @@ import tools.jackson.core.type.TypeReference;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Executes Axiom SDK function calls directly, without going through an
@@ -423,8 +425,8 @@ public class SdkCallService {
      */
     private static List<String> toLabelList(Object value) {
         if (value == null) return null;
-        if (value instanceof java.util.Collection<?> c) {
-            return c.stream().filter(java.util.Objects::nonNull).map(o -> o.toString().trim())
+        if (value instanceof Collection<?> c) {
+            return c.stream().filter(Objects::nonNull).map(o -> o.toString().trim())
                     .filter(l -> !l.isEmpty()).toList();
         }
         String text = value.toString();
