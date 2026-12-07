@@ -44,6 +44,7 @@ nav:
   - Getting Started:
     - Running Axiom: getting-started/running-axiom.md
     - Configuring Axiom: getting-started/configuring-axiom.md
+    - Configuration Reference: getting-started/configuration-reference.md
     - How to Contribute: getting-started/contributing.md
   - User Guide:
     - Concepts: user-guide/concepts.md
@@ -52,8 +53,14 @@ nav:
     - Usage Examples: user-guide/usage-examples.md
     - Workflows: user-guide/workflows.md
     - Workflow Workbench: user-guide/workbench.md
+    - AI Run Summaries: user-guide/ai-run-summaries.md
+    - Expressions & SDK Reference: user-guide/expressions-and-sdk-reference.md
+    - Event Sources & Subscriptions: user-guide/event-sources-and-subscriptions.md
+    - Secrets: user-guide/secrets.md
+    - Import & Export: user-guide/import-export.md
     - AI Assistant: user-guide/ai-assistant.md
     - MCP Servers: user-guide/mcp-servers.md
+    - Monitoring and Metrics: user-guide/monitoring-and-metrics.md
     - Logging and Debugging: user-guide/logging-and-debugging.md
   - Developer Guide:
     - Stack & Architecture: developer-guide/stack-and-architecture.md
@@ -68,6 +75,7 @@ nav:
     - Tracing: developer-guide/tracing.md
     - Correlation: developer-guide/correlation.md
     - Lineage: developer-guide/lineage.md
+    - Agent Pool & Leasing: developer-guide/agent-pool-and-leasing.md
     - Data Retention: developer-guide/data-retention.md
     - UI Development: developer-guide/ui-development.md
     - Extending Axiom: developer-guide/extending-axiom.md

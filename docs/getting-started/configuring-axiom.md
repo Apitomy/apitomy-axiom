@@ -1,6 +1,7 @@
 # Configuring Axiom
 
-Axiom is configured through environment variables or Java system properties.
+Axiom is configured through environment variables or Java system properties. For an exhaustive list of
+every property, see the [Configuration Reference](configuration-reference.md).
 
 ## Application Properties
 
