@@ -124,9 +124,45 @@ class AgentPoolTest {
     void hasEnabledAgentReportsWhetherTheEngineIsConfigured() {
         agent("pool-has-cc", "claude-code");
 
-        assertTrue(QuarkusTransaction.requiringNew().call(() -> agentPool.hasEnabledAgent("claude-code")));
-        assertFalse(QuarkusTransaction.requiringNew().call(() -> agentPool.hasEnabledAgent("opencode")));
-        assertTrue(QuarkusTransaction.requiringNew().call(() -> agentPool.hasEnabledAgent(null)));
+        assertTrue(eligible("action:x", "claude-code", null));
+        assertFalse(eligible("action:x", "opencode", null));
+        assertTrue(eligible("action:x", null, null));
+    }
+
+    private boolean eligible(String capability, String engine, Long assigned) {
+        return QuarkusTransaction.requiringNew().call(() ->
+                agentPool.hasEligibleAgent(capability, engine, assigned));
+    }
+
+    private void capabilities(long agentId, List<String> caps) {
+        QuarkusTransaction.requiringNew().run(() -> AgentCapabilityEntity.setCapabilities(agentId, caps));
+    }
+
+    @Test
+    void agentOfEngineWithoutMatchingCapabilityIsNotEligible() {
+        long claude = agent("pool-cap-cc", "claude-code");
+        capabilities(claude, List.of("action:openapi-*"));
+
+        assertFalse(eligible("action:triage", "claude-code", null));
+        assertTrue(eligible("action:openapi-lint", "claude-code", null));
+    }
+
+    @Test
+    void busyMatchingAgentIsStillEligible() {
+        agent("pool-cap-busy", "claude-code");
+        assertTrue(lease("claude-code", null).isPresent());
+
+        assertFalse(lease("claude-code", null).isPresent());
+        assertTrue(eligible("action:x", "claude-code", null));
+    }
+
+    @Test
+    void explicitlyAssignedAgentIsEligibleRegardlessOfCapabilities() {
+        long claude = agent("pool-cap-assigned", "claude-code");
+        capabilities(claude, List.of("action:other"));
+
+        assertTrue(eligible("action:x", "claude-code", claude));
+        assertFalse(eligible("action:x", "opencode", claude));
     }
 
     @Test

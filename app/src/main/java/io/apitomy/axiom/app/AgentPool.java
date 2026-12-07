@@ -98,16 +98,27 @@ public class AgentPool {
     }
 
     /**
-     * Whether at least one enabled agent of the given engine exists (busy or not).
+     * Whether at least one enabled agent could ever serve the work item, busy or not. Uses the same
+     * matching rules as {@link #tryLease}: the explicitly assigned agent (if enabled and of the required
+     * engine), otherwise any enabled agent of the required engine whose capabilities glob-match.
      *
-     * @param engine the agent type, or null/blank for any
-     * @return true if such an agent is configured
+     * @param capability    the capability to match, or null for any
+     * @param engine        the agent type, or null/blank for any
+     * @param agentEntityId explicit agent entity ID assignment, or null
+     * @return true if a matching agent is configured, so the work item should wait rather than fail
      */
-    public boolean hasEnabledAgent(String engine) {
-        if (isBlank(engine)) {
-            return AgentEntity.count("enabled", true) > 0;
+    public boolean hasEligibleAgent(String capability, String engine, Long agentEntityId) {
+        if (agentEntityId != null) {
+            AgentEntity assigned = AgentEntity.findById(agentEntityId);
+            if (assigned != null && assigned.enabled && matchesEngine(assigned, engine)) {
+                return true;
+            }
         }
-        return AgentEntity.count("enabled = true and agentType = ?1", engine) > 0;
+        List<AgentEntity> agents = AgentEntity.list("enabled = true");
+        return agents.stream()
+                .filter(agent -> matchesEngine(agent, engine))
+                .anyMatch(agent -> capability == null
+                        || GlobMatcher.anyMatches(AgentCapabilityEntity.findCapabilities(agent.id), capability));
     }
 
     private static boolean matchesEngine(AgentEntity agent, String engine) {

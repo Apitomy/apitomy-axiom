@@ -91,17 +91,18 @@ and `RunSummaryService`, so the check alone is not enough.
 
 ## When No Agent Is Available
 
-When `tryLease` returns empty for a task, `doExecuteTask` asks `AgentPool.hasEnabledAgent(engine)`:
+When `tryLease` returns empty for a task, `doExecuteTask` asks
+`AgentPool.hasEligibleAgent(capability, engine, assignedAgent)`. It applies the same matching rules as
+`tryLease` but ignores leases: the explicitly assigned agent counts if it is enabled and of the required
+engine; otherwise any enabled agent of the required engine whose capabilities glob-match `action:<name>`
+counts.
 
-- **A suitable engine exists but is busy** — the task is left `Pending` and nothing else happens (logged at
+- **An eligible agent exists but is busy** — the task is left `Pending` and nothing else happens (logged at
   debug: `All <engine> agents busy, task <id> stays pending`). There is no in-memory queue; the `task` table
   *is* the queue.
-- **No enabled agent of that engine exists** — the task is failed with `noAgentMessage(...)`, e.g.
-  `No enabled agent of type 'opencode' is configured for action type '<name>'. Add one under Components →
-  Agents.`
-
-Note that `hasEnabledAgent` only checks the engine, not capabilities. A task whose capability no enabled agent
-matches, but whose engine has an enabled agent, stays `Pending` rather than failing.
+- **No enabled agent could ever serve the task** (wrong engine, or no capability match) — the task is failed
+  with `noAgentMessage(...)`, e.g. `No enabled agent of type 'opencode' with a capability matching
+  'action:<name>' is configured for action type '<name>'. Add one under Components → Agents.`
 
 `RunSummaryService` handles an empty lease on its own (it does not retry through the poller).
 
@@ -189,7 +190,7 @@ TaskQueuePoller          TaskExecutionService          AgentPool              Ag
      │                            │◀──Optional<AgentLease>──│                    │
      │                            │                         │                    │
      │                            │ empty:                  │                    │
-     │                            │  hasEnabledAgent(engine)│                    │
+     │                            │  hasEligibleAgent(...)  │                    │
      │                            │   true  → stay Pending ─┼─ retried next tick │
      │                            │   false → failTask      │                    │
      │                            │                         │                    │

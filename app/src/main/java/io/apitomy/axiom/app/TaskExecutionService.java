@@ -270,7 +270,7 @@ public class TaskExecutionService {
                 .orElse(null);
         if (lease == null) {
             // No agent available — wait if a suitable agent exists but is busy, otherwise fail clearly
-            if (agentPool.hasEnabledAgent(agentType)) {
+            if (agentPool.hasEligibleAgent(capability, agentType, task.assignedAgent)) {
                 LOG.debugf("All %sagents busy, task %d stays pending",
                         agentType == null || agentType.isBlank() ? "" : agentType + " ", task.id);
                 return;
@@ -517,8 +517,8 @@ public class TaskExecutionService {
         if (engine == null || engine.isBlank()) {
             return "No agent available for task type: " + actionType;
         }
-        return "No enabled agent of type '" + engine + "' is configured for action type '" + actionType
-                + "'. Add one under Components → Agents.";
+        return "No enabled agent of type '" + engine + "' with a capability matching 'action:" + actionType
+                + "' is configured for action type '" + actionType + "'. Add one under Components → Agents.";
     }
 
     /**
