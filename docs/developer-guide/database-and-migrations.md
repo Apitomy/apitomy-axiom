@@ -111,7 +111,8 @@ disabled. See [Upgrading and Backups](upgrading-and-backups.md#upgrading-from-ax
     }
     ```
 
-2. Add the table and its sequence to `V1__baseline.sql`:
+2. Add the table and its sequence in a new migration, e.g. `V<n>__my_entity.sql` (never edit
+   `V1__baseline.sql`):
 
     ```sql
     CREATE TABLE my_entity (
@@ -125,7 +126,7 @@ disabled. See [Upgrading and Backups](upgrading-and-backups.md#upgrading-from-ax
     ```
 
     **One sequence per entity.** Every `PanacheEntity` gets its id from a sequence named
-    `<table>_SEQ` with `INCREMENT BY 50` (the Hibernate/Panache default `allocationSize`). The baseline
+    `<table>_SEQ` with `INCREMENT BY 50` (the Hibernate/Panache default `allocationSize`). The migration
     must create that sequence. Forgetting this is invisible in tests, which use `drop-and-create`, but makes
     `prod` fail Hibernate validation with `missing sequence`.
 
@@ -142,7 +143,8 @@ disabled. See [Upgrading and Backups](upgrading-and-backups.md#upgrading-from-ax
     public String priority;
     ```
 
-2. Add the column to the table's `CREATE TABLE` statement in `V1__baseline.sql`.
+2. Add the column with an `ALTER TABLE ... ADD COLUMN` statement in a new `V<n>__<description>.sql`
+   migration.
 
 ### Migration Guard Test
 
@@ -151,15 +153,16 @@ migrations and the entity model, `MigrationSchemaValidationTest` (in
 `app/src/test/java/io/apitomy/axiom/app/db/`) runs in CI as a plain JUnit test (no Quarkus boot, a few
 seconds):
 
-1. Once per run, it applies the baseline to a fresh, private in-memory H2 database with Flyway's Java API.
+1. Once per run, it applies all migrations in `db/migration` to a fresh, private in-memory H2 database with Flyway's
+   Java API.
 2. It builds Hibernate metadata from every `@Entity` in the core module's Jandex index and starts a session
    factory with `hbm2ddl.auto=validate`, which checks tables, columns, column types and sequences.
 3. It lists every sequence the entity model expects and reports all that are missing at once.
 
 The guard covers H2 only; nothing in CI runs the migrations against PostgreSQL.
 
-If you add or change an entity without updating `V1__baseline.sql`, this test fails. Fix the baseline; don't
-change the test.
+If you add or change an entity without adding a matching migration, this test fails. Fix the migrations;
+don't change the test.
 
 ---
 
@@ -167,10 +170,8 @@ change the test.
 
 - In **dev mode** (default), Hibernate recreates the schema on every restart. You
   don't need Flyway migrations during development — just modify the entity class.
-- Switch to **persist mode** (`--persist`) when you want to test the baseline or keep
-  data between restarts. After changing `V1__baseline.sql`, delete the persistent database first.
-- The H2 console is available at `http://localhost:9090/q/h2` during development
-  (Quarkus dev mode only).
+- Switch to **persist mode** (`--persist`) when you want to test the migrations or keep
+  data between restarts.
 
 See [Upgrading and Backups](upgrading-and-backups.md) for what a production upgrade
 can change and what needs to be backed up alongside the database.

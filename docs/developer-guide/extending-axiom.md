@@ -41,6 +41,7 @@ Location: `agents/spi/src/main/java/io/apitomy/axiom/agents/spi/Agent.java`
 | `String getModelSource()` | `"configured"` (default) or `"dynamic"` (models discovered at runtime) |
 | `void refreshAvailableModels()` | Refresh a cached model list (default: no-op) |
 | `boolean supportsInteractiveSessions()` | Whether this agent can back AI Assistant sessions (default: `false`) |
+| `AgentMcpManager getTaskMcpManager()` | Per-task MCP manager, or `null` (default) if the agent only consumes the generated config file |
 | `CompletableFuture<AgentResult> execute(AgentRequest request)` | Invoke the agent with a prompt |
 | `void cancel(String executionId)` | Best-effort cancellation of a running execution |
 | `List<AgentCheckResult> healthCheck()` | Startup health checks |
@@ -65,15 +66,19 @@ from **Settings > AI Engine** in the UI.
 
 ### MCP Support (Optional)
 
-If your agent supports MCP tool servers, implement `AgentMcpManager`:
+If your agent registers MCP tool servers by means other than the `mcpServers` config file Axiom generates
+for every task (OpenCode does this through its HTTP API), implement `AgentMcpManager` and return it from
+`Agent.getTaskMcpManager()`:
 
 | Method | Purpose |
 |--------|---------|
 | `Path configureMcpServers(Long workItemId, Map<String, String> environment, List<String> allowedTools)` | Generate MCP config file; return path or null |
-| `void cleanup(Long workItemId)` | Clean up after work item completion |
+| `void cleanup(Long workItemId)` | Clean up after work item completion (default: no-op) |
+| `boolean isServerRegistered(String serverName)` | Whether a dynamically registered server is present (default: `true`) |
 
-`AgentRegistry.getMcpManager(agentType)` resolves the MCP manager for a given agent
-type when the `Agent` implementation also implements `AgentMcpManager`.
+`AgentRegistry.getMcpManager(agentType)` resolves the MCP manager returned by the agent's
+`getTaskMcpManager()`. A null, blank or unknown type resolves to the default agent type, and an agent without
+a manager gets a no-op manager.
 
 ### Reference Implementations
 
@@ -129,7 +134,10 @@ Location: `events/core/src/main/java/io/apitomy/axiom/events/core/EventStreamSer
 
 | Method | Purpose |
 |--------|---------|
-| `boolean persistEvent(NormalizedEvent event)` | Persist a normalized event, deduplicated by source event ID; fires an SSE update on success |
+| `PersistOutcome persistEvent(NormalizedEvent event)` | Persist a normalized event, deduplicated per event source by source event ID; returns `PERSISTED`, `PERSISTED_INVALID` (stored with schema validation errors) or `DUPLICATE`, and fires a `StreamEventPersisted` CDI event that triggers routing |
+| `Set<String> existingSourceEventIds(String eventSourceId, Collection<String> sourceEventIds)` | Which of the given source event IDs the event source has already stored |
+
+Pollers typically count outcomes with `IngestTally` to build the poll log message.
 
 ### Implementation Pattern
 
@@ -231,10 +239,12 @@ validated. It is called by:
 - `ToolsResourceImpl` — tool validate and create endpoints
 - `ActionResourceImpl` — action type validate and create endpoints
 - `SubscriptionsResourceImpl` — subscription create and update
+- `EventSourcesResourceImpl` — event source create and update
 - `ImportExportService` — configuration-pack import (including import from the UI) and assistant Apply
 - `AssistantItemValidator` — the Configuration Assistant's live feedback, the `axiom_validate_item` MCP
   tool, and `POST /api/v1/assistant/sessions/{sessionId}/validate`
-- `CompositionValidator` and `CompositionPublisher` — Workflow Workbench draft validation and publishing
+- `CompositionValidator` — Workflow Workbench draft validation, also used by `CompositionPublisher` when
+  publishing
 
 Workflow publishing does not call the service. `WorkflowPublisher` calls
 `WorkflowContentRules.engineProblems` and `WorkflowContentRules.startInputViolation` directly. The service's

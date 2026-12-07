@@ -44,8 +44,8 @@ Navigate to **Components > Secrets** and add a secret:
 | **Description** | GitHub personal access token |
 | **Value** | Your GitHub PAT with `repo` scope |
 
-This token is encrypted at rest and injected as an environment variable into AI agent
-subprocesses, where the `gh` CLI picks it up automatically.
+This token is encrypted at rest. Secrets are never injected automatically: each tool below declares
+`GH_TOKEN=${secret:GH_TOKEN}` on its **Environment** tab so that the `gh` CLI picks it up.
 
 ### Step 2: Add an Event Source
 
@@ -69,7 +69,9 @@ comments, and other activity, and record it in the event stream.
 
 Navigate to **Components > Tools** and create each of the following tools. For each
 one, click **Create Tool**, enter the name, then configure the description, parameters,
-and script template on the detail page.
+script template and environment on the detail page. On each tool's **Environment** tab, add
+`GH_TOKEN=${secret:GH_TOKEN}` (the **Add secret** picker fills this in); a tool does not inherit the
+calling agent's environment.
 
 #### Tool: `fetch_github_labels`
 
@@ -224,7 +226,7 @@ and `event`) connected to an End node. In the editor:
    Start and End
 2. Double-click the action node to open its properties and map its inputs from the run context:
    `ref` ← `context.subject.ref` and `repository` ← `context.subject.repository`
-3. Connect Start → Auto-Label Issue → End
+3. Connect Start → Auto-Label Issue → End, removing the scaffolded direct Start → End edge if it remains
 4. Click **Publish**
 
 !!! tip "Using the Workbench"
@@ -236,13 +238,13 @@ and `event`) connected to an End node. In the editor:
 Navigate to **Events > Subscriptions** and click **Add Subscription** with the name
 `Label new issues`. Then configure it on the detail page:
 
-| Field | Value |
-|-------|-------|
-| **Filter Expression** | `event.type == 'issue.created'` |
-| **Enabled** | Yes |
+| Tab | Field | Value |
+|-----|-------|-------|
+| **Filter** | **Filter Expression** | `event.type == 'issue.created'` |
+| **Info** | **Enabled** | Yes |
 
-Under **Routing Rules**, add one rule of type **Create Workflow** and select the
-`Auto-Label New Issues` definition. Use the **Preview** on the subscription page to confirm the filter
+On the **Routing** tab, click **Add Routing Rule**, choose the type **Create Workflow** and select the
+`Auto-Label New Issues` definition. Use the **Preview** on the **Filter** tab to confirm the filter
 matches the events you expect, then click **Save Changes**.
 
 ### Step 7: Ensure a Matching Agent Exists
@@ -315,7 +317,8 @@ Navigate to **Components > Secrets** and add:
 ### Step 2: Create the Tool
 
 Navigate to **Components > Tools** and click **Create Tool** with the name
-`github_mentions`. Then configure it on the detail page:
+`github_mentions`. Then configure it on the detail page, and on its **Environment** tab add
+`GH_TOKEN=${secret:GH_TOKEN}`:
 
 #### Tool: `github_mentions`
 

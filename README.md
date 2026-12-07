@@ -25,11 +25,11 @@ versioned workflows that delegate work to AI agents, scripts, and humans.
 
 | Component | Technology |
 |-----------|-----------|
-| Backend | Java 25 / Quarkus 3.40 |
+| Backend | Java 25 / Quarkus 4.0 |
 | Frontend | TypeScript / React / PatternFly |
 | Database | H2 (in-memory dev, file-based prod) |
 | AI | Pluggable: Claude Code CLI, OpenCode or GitHub Copilot CLI (configurable) |
-| Workflow editor/engine | Apitomy Flow 3.0.2 (`@apitomy/flow-ui`, `apitomy-flow-engine`) |
+| Workflow editor/engine | Apitomy Flow 4.0.0 (`@apitomy/flow-ui`, `apitomy-flow-engine`) |
 | API | Contract-first OpenAPI + apitomy-codegen |
 
 ## AI Engine
@@ -100,7 +100,7 @@ Other options:
 
 ```bash
 ./dev.sh --skip-ui          # backend only (no UI)
-./dev.sh --persist          # use the persist profile (file-based H2 database in ~/.axiom/data)
+./dev.sh --persist          # use the persist profile (file-based H2 database in <axiom.home>/data)
 ./dev.sh --dataDir=/path    # store the H2 database in /path (implies --persist)
 ./dev.sh --portOffset=100   # offset both ports (backend 9190, UI 9291)
 ```
@@ -129,17 +129,17 @@ ui-bundle/           Maven module that builds and tests the UI for release build
 ## Database Migrations (Flyway)
 
 Schema migrations are managed by [Flyway](https://flywaydb.org/) and run automatically on
-startup for persistent databases (the `persist` and `prod` profiles). The schema is a single baseline
-file, `app/src/main/resources/db/migration/V1__baseline.sql`.
+startup for persistent databases (the `persist` and `prod` profiles). The migrations live in
+`app/src/main/resources/db/migration/`: a baseline, `V1__baseline.sql`, followed by incremental migrations.
 
 - **Dev mode** (`quarkus:dev`): Uses Hibernate's `drop-and-create` — no Flyway, schema is
   recreated on every restart.
 - **Persist/Prod mode**: Flyway runs migrations at startup. Hibernate schema generation is
   set to `none` — Flyway owns the schema.
 
-`V1__baseline.sql` is frozen as of 3.0.0: every schema change is a new, incremental `V2__…` migration,
-applied automatically at startup. `MigrationSchemaValidationTest` verifies that the migrations match the
-entity model. Axiom 3 refuses to start on a database created by Axiom 2.x or older.
+`V1__baseline.sql` is frozen as of 3.0.0: every schema change is a new, incremental migration (`V2__…`,
+`V3__…`, …), applied automatically at startup. `MigrationSchemaValidationTest` verifies that the migrations
+match the entity model. Axiom 3 refuses to start on a database created by Axiom 2.x or older.
 See [Database & Migrations](docs/developer-guide/database-and-migrations.md).
 
 ## Documentation

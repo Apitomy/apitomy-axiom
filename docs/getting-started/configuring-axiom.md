@@ -170,7 +170,7 @@ sessions — see [AI Assistant](../user-guide/ai-assistant.md).
 
 | Property | Default | Description |
 |----------|---------|--------------|
-| `axiom.workspace.root` | `~/.axiom/workspaces` | Root directory for subject workspaces (one `subject-<id>` directory per subject) |
+| `axiom.workspace.root` | `<axiom.home>/workspaces` (default `~/.axiom/workspaces`) | Root directory for subject workspaces (one `subject-<id>` directory per subject) |
 
 ## Data Retention
 
@@ -216,7 +216,8 @@ using the `persist` or `prod` profiles.
 ## Secrets and Encryption
 
 Secret values (API tokens, credentials) are encrypted at rest using a key that Axiom
-generates automatically on first startup and stores at `~/.axiom/secret.key`. This key
+generates automatically on first startup and stores at `<axiom.home>/secret.key` (default
+`~/.axiom/secret.key`). This key
 is separate from the database — see
 [Upgrading and Backups](../developer-guide/upgrading-and-backups.md) for what to back up
 and restore together.

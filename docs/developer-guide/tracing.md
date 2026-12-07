@@ -163,9 +163,28 @@ public void completeNode(Long nodeId, String status,
     String entityType, Long entityId)
 ```
 
+### failNode()
+
+Completes a node as `failed` and prefixes its summary with `Failed: <errorMessage> — `, so the reason is
+visible on the node. The second overload also sets the entity reference in the same update.
+
+```java
+public void failNode(Long nodeId, String errorMessage)
+public void failNode(Long nodeId, String errorMessage, String entityType, Long entityId)
+```
+
+### setSubjectId()
+
+Associates an existing trace with a subject, for when the subject only becomes known while the trace runs.
+
+```java
+public void setSubjectId(UUID traceId, Long subjectId)
+```
+
 ### completeTrace()
 
-Marks the trace itself as completed or failed.
+Marks the trace itself as completed or failed. A root node that is still `in-progress` is closed with the
+same status.
 
 ```java
 public void completeTrace(UUID traceId, String status)

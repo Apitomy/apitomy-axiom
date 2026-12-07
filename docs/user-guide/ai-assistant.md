@@ -236,7 +236,7 @@ fs.writeFileSync("context.json", JSON.stringify(issue, null, 2));
    "rocket-penguin-waffle"). You can accept or change it.
 5. Click **Create** to start the session.
 
-Axiom supports a limited number of concurrent sessions (default: 3, configurable via
+Axiom supports a limited number of concurrent sessions (default: 12, configurable via
 `axiom.assistant.max-sessions`).
 
 ---

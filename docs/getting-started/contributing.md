@@ -20,7 +20,7 @@ To build and run Axiom for development, you'll need:
 
 - **Java 25+**
 - **Maven 3.9+**
-- **Node.js 20+** and **npm** (for the UI)
+- **Node.js 20.19+ or 22.12+** and **npm** (for the UI)
 
 ```bash
 git clone https://github.com/Apitomy/apitomy-axiom.git
