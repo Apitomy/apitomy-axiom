@@ -55,7 +55,10 @@ public class NodeExecutionService {
      */
     public void executeNode(TaskEntity task) {
         try (LogContext ignored = TaskExecutionService.taskLogContext(task)) {
-            scriptExecutionService.markTaskInProgress(task.id);
+            if (!scriptExecutionService.markTaskInProgress(task.id)) {
+                LOG.debugf("Node task %d was already claimed by another dispatcher", task.id);
+                return;
+            }
         }
 
         CompletableFuture.runAsync(() -> {

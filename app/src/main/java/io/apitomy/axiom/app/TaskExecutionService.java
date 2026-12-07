@@ -166,7 +166,7 @@ public class TaskExecutionService {
         }
         for (Long subjectId : subjectIds) {
             try {
-                QuarkusTransaction.requiringNew().run(() -> executeNextTask(subjectId));
+                dispatchNextTask(subjectId);
             } catch (Exception e) {
                 LOG.errorf(e, "Failed to dispatch the next task for subject %d after restart", subjectId);
             }
@@ -180,6 +180,13 @@ public class TaskExecutionService {
      * @param subjectId the subject to check for pending tasks
      */
     public void executeNextTask(Long subjectId) {
+        // Lock the subject row so concurrent dispatchers (poller, completion, startup) for the same
+        // subject serialize here: the second one sees the task the first one started as active.
+        SubjectEntity subject = SubjectEntity.findById(subjectId, LockModeType.PESSIMISTIC_WRITE);
+        if (subject == null) {
+            return;
+        }
+
         // Check for active tasks (serialization enforcement)
         long activeTasks = TaskEntity.count(
                 "subjectId = ?1 and (status = 'InProgress' or status = 'AwaitingInput')",
@@ -198,6 +205,27 @@ public class TaskExecutionService {
         }
 
         executeTask(task);
+    }
+
+    /**
+     * Dispatches the next pending task of the given subject in a new transaction, so the subject lock
+     * taken by {@link #executeNextTask(Long)} is held until the dispatch commits.
+     *
+     * @param subjectId the subject to check for pending tasks
+     */
+    public void dispatchNextTask(Long subjectId) {
+        QuarkusTransaction.requiringNew().run(() -> executeNextTask(subjectId));
+    }
+
+    /**
+     * Atomically moves a task from {@code Pending} to {@code InProgress}. Only the caller that gets
+     * {@code true} may launch the task; any other concurrent dispatcher lost the claim.
+     *
+     * @param taskId the task to claim
+     * @return {@code true} when this caller claimed the task
+     */
+    static boolean claimTask(Long taskId) {
+        return TaskEntity.update("status = 'InProgress' where id = ?1 and status = 'Pending'", taskId) == 1;
     }
 
     /**
@@ -309,8 +337,12 @@ public class TaskExecutionService {
         String agentName = lease.agentEntityName();
         Long agentEntityId = lease.agentEntityId();
 
-        // Mark task as in progress
-        markTaskInProgress(task.id, agentEntityId, agentName);
+        // Claim the task; if another dispatcher already started it, give the lease back and stop.
+        if (!markTaskInProgress(task.id, agentEntityId, agentName)) {
+            releaseLease.run();
+            LOG.debugf("Task %d was already claimed by another dispatcher", task.id);
+            return;
+        }
 
         // Build the agent request
         SubjectEntity subject = SubjectEntity.findById(task.subjectId);
@@ -588,7 +620,10 @@ public class TaskExecutionService {
     }
 
     @Transactional
-    void markTaskInProgress(Long taskId, Long agentEntityId, String agentName) {
+    boolean markTaskInProgress(Long taskId, Long agentEntityId, String agentName) {
+        if (!claimTask(taskId)) {
+            return false;
+        }
         TaskEntity task = TaskEntity.findById(taskId);
         if (task != null) {
             task.status = "InProgress";
@@ -607,6 +642,7 @@ public class TaskExecutionService {
             sseEvents.fire(SseEvent.subjectUpdated(task.subjectId));
             sseEvents.fire(SseEvent.threadEntry(task.subjectId));
         }
+        return true;
     }
 
     /**
@@ -975,9 +1011,37 @@ public class TaskExecutionService {
             subject.diskUsageBytes = workspaceService.computeDiskUsage(subject);
         }
 
-        // If there are pending tasks, trigger the next one
+        // If there are pending tasks, trigger the next one — only once this transaction has committed,
+        // so a rollback can never leave a launched agent/script behind a task that is still Pending.
         if (dispatchNext && activeTasks == 0 && pendingTasks > 0) {
-            executeNextTask(subjectId);
+            dispatchNextTaskAfterCommit(subjectId);
+        }
+    }
+
+    private void dispatchNextTaskAfterCommit(Long subjectId) {
+        if (txRegistry.getTransactionStatus() != Status.STATUS_ACTIVE) {
+            dispatchNextTaskSafely(subjectId);
+            return;
+        }
+        txRegistry.registerInterposedSynchronization(new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status == Status.STATUS_COMMITTED) {
+                    dispatchNextTaskSafely(subjectId);
+                }
+            }
+        });
+    }
+
+    private void dispatchNextTaskSafely(Long subjectId) {
+        try {
+            dispatchNextTask(subjectId);
+        } catch (Exception e) {
+            LOG.errorf(e, "Failed to dispatch the next task for subject %d", subjectId);
         }
     }
 

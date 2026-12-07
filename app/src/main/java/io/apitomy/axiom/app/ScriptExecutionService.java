@@ -127,7 +127,10 @@ public class ScriptExecutionService {
      */
     public void executeScript(TaskEntity task, SubjectEntity subject) {
         try (LogContext ignored = TaskExecutionService.taskLogContext(task)) {
-            markTaskInProgress(task.id);
+            if (!markTaskInProgress(task.id)) {
+                LOG.debugf("Script task %d was already claimed by another dispatcher", task.id);
+                return;
+            }
         }
 
         // Runs on a common ForkJoinPool worker; the logging context is applied (and
@@ -691,8 +694,17 @@ public class ScriptExecutionService {
         };
     }
 
+    /**
+     * Atomically claims a pending task and marks it in progress.
+     *
+     * @param taskId the task to claim
+     * @return {@code true} when this caller claimed the task, {@code false} when it was no longer pending
+     */
     @Transactional
-    void markTaskInProgress(Long taskId) {
+    boolean markTaskInProgress(Long taskId) {
+        if (!TaskExecutionService.claimTask(taskId)) {
+            return false;
+        }
         TaskEntity task = TaskEntity.findById(taskId);
         if (task != null) {
             task.status = "InProgress";
@@ -705,6 +717,7 @@ public class ScriptExecutionService {
             sseEvents.fire(SseEvent.taskUpdated(task.subjectId, taskId, "InProgress"));
             sseEvents.fire(SseEvent.subjectUpdated(task.subjectId));
         }
+        return true;
     }
 
     @Transactional
