@@ -42,8 +42,22 @@ public class WorkflowWaitScheduler {
         if (shuttingDown) {
             return;
         }
-        for (long waitId : findDueWaitIds()) {
-            resumeWait(waitId);
+        resumeWaits(findDueWaitIds());
+    }
+
+    /**
+     * Resumes each wait in its own transaction. A failure for one wait is logged and does not prevent
+     * the others from being resumed; the failed wait is retried on the next poll.
+     *
+     * @param waitIds the due waits
+     */
+    void resumeWaits(List<Long> waitIds) {
+        for (long waitId : waitIds) {
+            try {
+                resumeWait(waitId);
+            } catch (Exception e) {
+                LOG.errorf(e, "Failed to resume workflow wait %d", waitId);
+            }
         }
     }
 

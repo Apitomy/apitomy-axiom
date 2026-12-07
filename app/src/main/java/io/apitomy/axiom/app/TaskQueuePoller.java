@@ -49,8 +49,22 @@ public class TaskQueuePoller {
 
         LOG.debugf("Task queue: %d subject(s) with pending tasks", subjectIds.size());
 
+        dispatchSubjects(subjectIds);
+    }
+
+    /**
+     * Dispatches the next pending task of each subject, each in its own transaction. A failure for one
+     * subject is logged and does not prevent the others from being dispatched.
+     *
+     * @param subjectIds the subjects with pending tasks
+     */
+    void dispatchSubjects(List<Long> subjectIds) {
         for (Long subjectId : subjectIds) {
-            taskExecutionService.executeNextTask(subjectId);
+            try {
+                taskExecutionService.dispatchNextTask(subjectId);
+            } catch (Exception e) {
+                LOG.errorf(e, "Failed to dispatch the next task for subject %d", subjectId);
+            }
         }
     }
 }
