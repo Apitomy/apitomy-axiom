@@ -314,6 +314,7 @@ public class SubjectsResourceImpl implements SubjectsResource {
         task.status = "Failed";
         task.output = "Cancelled by user";
         task.completedOn = Instant.now();
+        taskExecutionService.cancelRunningTask(task.id);
 
         if (task.traceId != null) {
             try {

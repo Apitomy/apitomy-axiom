@@ -655,6 +655,7 @@ public class WorkflowExecutionService {
             activeTask.output = "Cancelled: workflow was cancelled";
             activeTask.completedOn = cancelledOn;
         });
+        activeTasks.forEach(activeTask -> taskExecutionService.cancelRunningTask(activeTask.id));
 
         logActivity(entity.subjectId, "workflow-cancelled", "Workflow cancelled", entity.traceId);
         sseEvents.fire(SseEvent.workflowUpdated(
