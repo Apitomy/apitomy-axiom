@@ -23,4 +23,14 @@ class CrossOriginTest {
                 .when().options("/api/v1/secrets")
                 .then().header("Access-Control-Allow-Origin", nullValue());
     }
+
+    @Test
+    void aForeignOriginCannotPreflightTheClientHeader() {
+        given().header("Origin", "https://evil.example")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "X-Axiom-Client, Content-Type")
+                .when().options("/api/v1/subjects")
+                .then().header("Access-Control-Allow-Origin", nullValue())
+                .header("Access-Control-Allow-Headers", nullValue());
+    }
 }

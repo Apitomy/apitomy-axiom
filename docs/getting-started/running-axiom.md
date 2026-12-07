@@ -103,6 +103,8 @@ The release JAR uses the `prod` profile: it listens on port **9191** and stores 
     (`127.0.0.1`). To make it reachable from other machines, set the bind address, for example
     `java -Dquarkus.http.host=0.0.0.0 -jar apitomy-axiom-3.0.0.jar` (or `QUARKUS_HTTP_HOST=0.0.0.0`), and
     protect access yourself, for example behind an authenticating reverse proxy.
+    Also add the host name you use to reach Axiom to `axiom.security.allowed-hosts` (see
+    [Protection Against Malicious Web Pages](configuring-axiom.md#protection-against-malicious-web-pages)).
 
 !!! warning "Upgrading from Axiom 2.x"
     Axiom 3 cannot use a database created by Axiom 2.x (or older) and refuses to start on one. See
