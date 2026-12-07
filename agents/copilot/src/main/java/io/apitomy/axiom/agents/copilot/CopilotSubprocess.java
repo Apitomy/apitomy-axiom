@@ -37,6 +37,14 @@ public class CopilotSubprocess {
     private final Map<String, String> environment;
     private final Duration timeout;
 
+    /**
+     * How long to wait, after the process exits, for the readers to drain what
+     * is left in the pipes (at most one pipe buffer, typically 64KB, each).
+     * That takes milliseconds; the bound only matters when a leftover
+     * descendant keeps a pipe open, which would otherwise delay completion.
+     */
+    private static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(5);
+
     private volatile Process process;
 
     // Accumulated from the NDJSON event stream during execution
@@ -81,7 +89,7 @@ public class CopilotSubprocess {
                 LOG.errorf(e, "Copilot CLI subprocess failed");
                 return CopilotResult.failed("Subprocess error: " + e.getMessage(), -1);
             }
-        });
+        }, task -> Thread.ofVirtual().name("copilot-subprocess").start(task));
     }
 
     /**
@@ -126,7 +134,7 @@ public class CopilotSubprocess {
 
         StringBuilder stderrContent = new StringBuilder();
 
-        CompletableFuture<Void> stdoutFuture = CompletableFuture.runAsync(() -> {
+        CompletableFuture<Void> stdoutFuture = startReader("stdout", () -> {
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -138,7 +146,7 @@ public class CopilotSubprocess {
             }
         });
 
-        CompletableFuture<Void> stderrFuture = CompletableFuture.runAsync(() -> {
+        CompletableFuture<Void> stderrFuture = startReader("stderr", () -> {
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -161,10 +169,16 @@ public class CopilotSubprocess {
                     null, null, null, null, 124, logText(), streamModel);
         }
 
-        destroyProcessTree();
-
-        joinWithTimeout(stdoutFuture, "stdout");
-        joinWithTimeout(stderrFuture, "stderr");
+        // Drain what is still in the pipes before cleaning up: destroying the
+        // process closes its streams and would cut the readers off mid-output.
+        if (!awaitReaders(DRAIN_TIMEOUT, stdoutFuture, stderrFuture)) {
+            LOG.warnf("Copilot CLI output not drained within %s after exit (a leftover process "
+                    + "may hold the pipe open), closing streams", DRAIN_TIMEOUT);
+            destroyProcessTree();
+            awaitReaders(DRAIN_TIMEOUT, stdoutFuture, stderrFuture);
+        } else {
+            destroyProcessTree();
+        }
 
         int exitCode = process.exitValue();
         LOG.tracef("Copilot CLI subprocess exited with code %d", exitCode);
@@ -268,17 +282,33 @@ public class CopilotSubprocess {
         BoundedProcessRunner.killTree(process);
     }
 
-    private void joinWithTimeout(CompletableFuture<Void> future, String name) {
+    /**
+     * Runs a stream reader on its own thread, so it can never be starved by a
+     * busy or small shared pool while the process blocks on a full pipe.
+     */
+    private static CompletableFuture<Void> startReader(String name, Runnable reader) {
+        return CompletableFuture.runAsync(reader,
+                task -> Thread.ofVirtual().name("copilot-" + name + "-reader").start(task));
+    }
+
+    /**
+     * Waits for the stream readers to reach end of stream.
+     *
+     * @return {@code true} if both finished within the timeout
+     */
+    private static boolean awaitReaders(Duration wait, CompletableFuture<Void> stdout,
+                                        CompletableFuture<Void> stderr) {
         try {
-            future.get(30, TimeUnit.SECONDS);
+            CompletableFuture.allOf(stdout, stderr).get(wait.toMillis(), TimeUnit.MILLISECONDS);
+            return true;
         } catch (TimeoutException e) {
-            LOG.warnf("%s reader did not finish within 30s after process exit, cancelling", name);
-            future.cancel(true);
+            return false;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            future.cancel(true);
+            return false;
         } catch (ExecutionException e) {
-            LOG.warnf(e.getCause(), "Error in %s reader", name);
+            LOG.warnf(e.getCause(), "Error in Copilot CLI stream reader");
+            return true;
         }
     }
 
