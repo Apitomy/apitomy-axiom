@@ -141,7 +141,8 @@ See [Configuring Axiom](../getting-started/configuring-axiom.md#workflows) for h
 |-----------|--------------|
 | The agent fails, returns no usable JSON, or times out | The attempt is counted and the error is recorded. After the first failed attempt the summary goes back to `pending`; after the second (`MAX_ATTEMPTS = 2`) it becomes `failed` |
 | The run cannot be read to build the prompt | Counted as a failed attempt, as above |
-| No agent of the summary engine is free in the pool, or leasing fails | The summary goes back to `pending` without counting an attempt, and is retried on a later poll |
+| Agents of the summary engine exist but none is free, or leasing fails | The summary goes back to `pending` without counting an attempt, and is retried on a later poll |
+| No enabled agent of the summary engine is configured | The summary becomes `failed` immediately with *No enabled agent of type '`<engine>`' is configured to generate run summaries…*. Add an agent or change the summary engine, then click **Retry** |
 | Axiom shuts down during generation | The agent is cancelled and the summary is re-queued without counting an attempt |
 | Axiom restarts with summaries left `generating` | They are reset to `pending` at startup |
 | The run is deleted during generation | The result is discarded |

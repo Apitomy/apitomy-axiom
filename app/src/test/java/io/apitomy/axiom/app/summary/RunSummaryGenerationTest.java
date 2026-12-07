@@ -199,13 +199,27 @@ class RunSummaryGenerationTest {
     }
 
     @Test
-    void noLeaseLeavesRowPending() {
+    void noLeaseLeavesRowPendingWhileAgentsAreBusy() {
         when(agentPool.tryLease(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(agentPool.hasEnabledAgent(any())).thenReturn(true);
         long id = pendingRun();
         claimAndGenerate(id);
         WorkflowRunSummaryEntity s = row(id);
         assertEquals(WorkflowRunSummaryEntity.PENDING, s.status);
         assertEquals(0, s.attempts);
+    }
+
+    @Test
+    void noEnabledAgentOfTheEngineFailsTheSummary() {
+        when(agentPool.tryLease(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(agentPool.hasEnabledAgent(any())).thenReturn(false);
+        long id = pendingRun();
+        claimAndGenerate(id);
+        WorkflowRunSummaryEntity s = row(id);
+        assertEquals(WorkflowRunSummaryEntity.FAILED, s.status);
+        assertTrue(s.error.contains("No enabled agent"), s.error);
+        assertTrue(s.completedOn != null);
+        assertEquals("completed", runStatus(id));
     }
 
     @Test
