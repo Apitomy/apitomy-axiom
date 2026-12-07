@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import { getApiBaseUrl } from "./api";
 
 const MCP_PREFIX = "mcp__axiom-sdk__";
@@ -29,7 +30,7 @@ let cachedToolValues: string[] | null = null;
 async function loadRegistry(): Promise<SdkFunctionDescriptor[]> {
     if (cachedFunctions) return cachedFunctions;
     const API = `${getApiBaseUrl()}/api/v1`;
-    const response = await fetch(`${API}/sdk/functions`);
+    const response = await apiFetch(`${API}/sdk/functions`);
     if (!response.ok) throw new Error(`Failed to load SDK functions: ${response.status}`);
     cachedFunctions = await response.json();
     return cachedFunctions!;

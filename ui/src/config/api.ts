@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import type { JsonSchema } from "./eventSchemaPaths";
 
 /**
@@ -178,13 +179,13 @@ export interface ActivityLogEntry {
 // ── System ────────────────────────────────────────────────────────
 
 export async function fetchSystemHealth(): Promise<SystemHealth> {
-    const response = await fetch(`${API}/system/health`);
+    const response = await apiFetch(`${API}/system/health`);
     if (!response.ok) throw new Error(`Health check failed: ${response.status}`);
     return response.json();
 }
 
 export async function fetchSystemConfig(): Promise<SystemConfig> {
-    const response = await fetch(`${API}/system/config`);
+    const response = await apiFetch(`${API}/system/config`);
     if (!response.ok) throw new Error(`Failed to fetch config: ${response.status}`);
     return response.json();
 }
@@ -192,7 +193,7 @@ export async function fetchSystemConfig(): Promise<SystemConfig> {
 export async function updateSystemConfig(
     data: UpdateSystemConfigRequest
 ): Promise<SystemConfig> {
-    const response = await fetch(`${API}/system/config`, {
+    const response = await apiFetch(`${API}/system/config`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -256,7 +257,7 @@ export interface AssistantApplyResult {
 }
 
 export async function exportPack(request: PackExportRequest): Promise<Blob> {
-    const response = await fetch(`${API}/system/packs/export`, {
+    const response = await apiFetch(`${API}/system/packs/export`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
@@ -284,7 +285,7 @@ export interface PackImportValidationError {
 export type PackConflictMode = "fail" | "skip" | "overwrite";
 
 export async function importPack(packJson: string, onConflict: PackConflictMode = "fail"): Promise<ImportResult> {
-    const response = await fetch(`${API}/system/packs/import?onConflict=${onConflict}`, {
+    const response = await apiFetch(`${API}/system/packs/import?onConflict=${onConflict}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: packJson,
@@ -304,13 +305,13 @@ export async function importPack(packJson: string, onConflict: PackConflictMode 
 
 export async function fetchModels(engine?: string): Promise<string[]> {
     const params = engine ? `?engine=${encodeURIComponent(engine)}` : "";
-    const response = await fetch(`${API}/system/models${params}`);
+    const response = await apiFetch(`${API}/system/models${params}`);
     if (!response.ok) throw new Error(`Failed to fetch models: ${response.status}`);
     return response.json();
 }
 
 export async function fetchEngines(): Promise<string[]> {
-    const response = await fetch(`${API}/system/engines`);
+    const response = await apiFetch(`${API}/system/engines`);
     if (!response.ok) throw new Error(`Failed to fetch engines: ${response.status}`);
     return response.json();
 }
@@ -326,19 +327,19 @@ export async function fetchSubjects(
     if (filterName) params.set("filterName", filterName);
     if (filterActive !== undefined) params.set("filterActive", String(filterActive));
     if (filterLabels) params.set("filterLabels", filterLabels);
-    const response = await fetch(`${API}/subjects?${params}`);
+    const response = await apiFetch(`${API}/subjects?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch subjects: ${response.status}`);
     return response.json();
 }
 
 export async function fetchSubject(id: number): Promise<Subject> {
-    const response = await fetch(`${API}/subjects/${id}`);
+    const response = await apiFetch(`${API}/subjects/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch subject: ${response.status}`);
     return response.json();
 }
 
 export async function updateSubject(id: number, data: Partial<Subject>): Promise<Subject> {
-    const response = await fetch(`${API}/subjects/${id}`, {
+    const response = await apiFetch(`${API}/subjects/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -348,7 +349,7 @@ export async function updateSubject(id: number, data: Partial<Subject>): Promise
 }
 
 export async function createSubject(subject: NewSubject): Promise<Subject> {
-    const response = await fetch(`${API}/subjects`, {
+    const response = await apiFetch(`${API}/subjects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(subject),
@@ -358,12 +359,12 @@ export async function createSubject(subject: NewSubject): Promise<Subject> {
 }
 
 export async function deleteSubject(id: number): Promise<void> {
-    const response = await fetch(`${API}/subjects/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/subjects/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete subject: ${response.status}`);
 }
 
 export async function updateSubjectBody(id: number, body: string): Promise<void> {
-    const response = await fetch(`${API}/subjects/${id}/body`, {
+    const response = await apiFetch(`${API}/subjects/${id}/body`, {
         method: "PUT",
         headers: { "Content-Type": "text/markdown" },
         body,
@@ -383,13 +384,13 @@ export async function fetchAllTasks(
     if (filterActionType) params.set("filterActionType", filterActionType);
     if (filterStatus) params.set("filterStatus", filterStatus);
     if (filterSubjectId != null) params.set("filterSubjectId", String(filterSubjectId));
-    const response = await fetch(`${API}/tasks?${params}`);
+    const response = await apiFetch(`${API}/tasks?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch tasks: ${response.status}`);
     return response.json();
 }
 
 export async function cancelTask(subjectId: number, taskId: number): Promise<Task> {
-    const response = await fetch(`${API}/subjects/${subjectId}/tasks/${taskId}/cancel`, {
+    const response = await apiFetch(`${API}/subjects/${subjectId}/tasks/${taskId}/cancel`, {
         method: "POST",
     });
     if (!response.ok) throw new Error(`Failed to cancel task: ${response.status}`);
@@ -397,7 +398,7 @@ export async function cancelTask(subjectId: number, taskId: number): Promise<Tas
 }
 
 export async function fetchSubjectTasks(subjectId: number): Promise<Task[]> {
-    const response = await fetch(`${API}/subjects/${subjectId}/tasks`);
+    const response = await apiFetch(`${API}/subjects/${subjectId}/tasks`);
     if (!response.ok) throw new Error(`Failed to fetch tasks: ${response.status}`);
     return response.json();
 }
@@ -406,7 +407,7 @@ export async function fetchTaskExecutionLog(
     subjectId: number,
     taskId: number
 ): Promise<string> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/subjects/${subjectId}/tasks/${taskId}/log`
     );
     if (!response.ok) throw new Error(`Failed to fetch execution log: ${response.status}`);
@@ -455,19 +456,19 @@ export async function fetchActionTypes(
     if (filterName) params.set("filterName", filterName);
     if (filterMode) params.set("filterMode", filterMode);
     if (filterLabels) params.set("filterLabels", filterLabels);
-    const response = await fetch(`${API}/action-types?${params}`);
+    const response = await apiFetch(`${API}/action-types?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch action types: ${response.status}`);
     return response.json();
 }
 
 export async function fetchActionType(id: number): Promise<ActionType> {
-    const response = await fetch(`${API}/action-types/${id}`);
+    const response = await apiFetch(`${API}/action-types/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch action type: ${response.status}`);
     return response.json();
 }
 
 export async function validateActionType(at: NewActionType): Promise<ToolValidationResult> {
-    const response = await fetch(`${API}/action-types/validate`, {
+    const response = await apiFetch(`${API}/action-types/validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(at),
@@ -477,7 +478,7 @@ export async function validateActionType(at: NewActionType): Promise<ToolValidat
 }
 
 export async function createActionType(at: NewActionType): Promise<ActionType> {
-    const response = await fetch(`${API}/action-types`, {
+    const response = await apiFetch(`${API}/action-types`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(at),
@@ -489,7 +490,7 @@ export async function createActionType(at: NewActionType): Promise<ActionType> {
 }
 
 export async function updateActionType(id: number, at: NewActionType): Promise<ActionType> {
-    const response = await fetch(`${API}/action-types/${id}`, {
+    const response = await apiFetch(`${API}/action-types/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(at),
@@ -501,7 +502,7 @@ export async function updateActionType(id: number, at: NewActionType): Promise<A
 }
 
 export async function deleteActionType(id: number): Promise<void> {
-    const response = await fetch(`${API}/action-types/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/action-types/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete action type: ${response.status}`);
 }
 
@@ -519,13 +520,13 @@ export interface Agent {
 export type NewAgent = Omit<Agent, "id">;
 
 export async function fetchAgents(): Promise<Agent[]> {
-    const response = await fetch(`${API}/agents`);
+    const response = await apiFetch(`${API}/agents`);
     if (!response.ok) throw new Error(`Failed to fetch agents: ${response.status}`);
     return response.json();
 }
 
 export async function createAgent(agent: NewAgent): Promise<Agent> {
-    const response = await fetch(`${API}/agents`, {
+    const response = await apiFetch(`${API}/agents`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(agent),
@@ -535,7 +536,7 @@ export async function createAgent(agent: NewAgent): Promise<Agent> {
 }
 
 export async function updateAgent(id: number, agent: NewAgent): Promise<Agent> {
-    const response = await fetch(`${API}/agents/${id}`, {
+    const response = await apiFetch(`${API}/agents/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(agent),
@@ -545,12 +546,12 @@ export async function updateAgent(id: number, agent: NewAgent): Promise<Agent> {
 }
 
 export async function deleteAgent(id: number): Promise<void> {
-    const response = await fetch(`${API}/agents/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/agents/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete agent: ${response.status}`);
 }
 
 export async function fetchAgent(id: number): Promise<Agent> {
-    const response = await fetch(`${API}/agents/${id}`);
+    const response = await apiFetch(`${API}/agents/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch agent: ${response.status}`);
     return response.json();
 }
@@ -564,7 +565,7 @@ export async function fetchAgentTasks(
     params.set("limit", String(limit));
     if (filterActionType) params.set("filterActionType", filterActionType);
     if (filterStatus) params.set("filterStatus", filterStatus);
-    const response = await fetch(`${API}/agents/${agentId}/tasks?${params}`);
+    const response = await apiFetch(`${API}/agents/${agentId}/tasks?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch agent tasks: ${response.status}`);
     return response.json();
 }
@@ -652,19 +653,19 @@ export async function fetchTools(
     params.set("limit", String(limit));
     if (filterName) params.set("filterName", filterName);
     if (filterLabels) params.set("filterLabels", filterLabels);
-    const response = await fetch(`${API}/tools?${params}`);
+    const response = await apiFetch(`${API}/tools?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch tools: ${response.status}`);
     return response.json();
 }
 
 export async function fetchTool(id: number): Promise<ToolDefinition> {
-    const response = await fetch(`${API}/tools/${id}`);
+    const response = await apiFetch(`${API}/tools/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch tool: ${response.status}`);
     return response.json();
 }
 
 export async function createTool(tool: NewToolDefinition): Promise<ToolDefinition> {
-    const response = await fetch(`${API}/tools`, {
+    const response = await apiFetch(`${API}/tools`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tool),
@@ -674,7 +675,7 @@ export async function createTool(tool: NewToolDefinition): Promise<ToolDefinitio
 }
 
 export async function updateTool(id: number, tool: NewToolDefinition): Promise<ToolDefinition> {
-    const response = await fetch(`${API}/tools/${id}`, {
+    const response = await apiFetch(`${API}/tools/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tool),
@@ -684,7 +685,7 @@ export async function updateTool(id: number, tool: NewToolDefinition): Promise<T
 }
 
 export async function deleteTool(id: number): Promise<void> {
-    const response = await fetch(`${API}/tools/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/tools/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete tool: ${response.status}`);
 }
 
@@ -703,7 +704,7 @@ export interface ToolTestResponse {
 }
 
 export async function testTool(id: number, request: ToolTestRequest): Promise<ToolTestResponse> {
-    const response = await fetch(`${API}/tools/${id}/test`, {
+    const response = await apiFetch(`${API}/tools/${id}/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
@@ -724,7 +725,7 @@ export interface ToolValidationResult {
 }
 
 export async function validateTool(tool: NewToolDefinition): Promise<ToolValidationResult> {
-    const response = await fetch(`${API}/tools/validate`, {
+    const response = await apiFetch(`${API}/tools/validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tool),
@@ -739,19 +740,19 @@ async function mcpErrorMessage(response: Response, action: string): Promise<stri
 }
 
 export async function fetchMcpServers(): Promise<McpServer[]> {
-    const response = await fetch(`${API}/mcp-servers`);
+    const response = await apiFetch(`${API}/mcp-servers`);
     if (!response.ok) throw new Error(`Failed to fetch MCP servers: ${response.status}`);
     return response.json();
 }
 
 export async function fetchMcpServer(id: number): Promise<McpServer> {
-    const response = await fetch(`${API}/mcp-servers/${id}`);
+    const response = await apiFetch(`${API}/mcp-servers/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch MCP server: ${response.status}`);
     return response.json();
 }
 
 export async function createMcpServer(server: NewMcpServer): Promise<McpServer> {
-    const response = await fetch(`${API}/mcp-servers`, {
+    const response = await apiFetch(`${API}/mcp-servers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(server),
@@ -761,7 +762,7 @@ export async function createMcpServer(server: NewMcpServer): Promise<McpServer> 
 }
 
 export async function updateMcpServer(id: number, server: NewMcpServer): Promise<McpServer> {
-    const response = await fetch(`${API}/mcp-servers/${id}`, {
+    const response = await apiFetch(`${API}/mcp-servers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(server),
@@ -832,25 +833,25 @@ export interface McpRuntimeStatus {
 export async function searchMcpCatalog(source: "curated" | "registry", search?: string): Promise<McpCatalogEntry[]> {
     const params = new URLSearchParams({ source });
     if (search?.trim()) params.set("search", search.trim());
-    const response = await fetch(`${API}/mcp-servers/catalog?${params}`);
+    const response = await apiFetch(`${API}/mcp-servers/catalog?${params}`);
     if (!response.ok) throw new Error(await mcpErrorMessage(response, "search the catalog for"));
     return response.json();
 }
 
 export async function fetchMcpRuntimeStatus(): Promise<McpRuntimeStatus> {
-    const response = await fetch(`${API}/mcp-servers/catalog/runtimes`);
+    const response = await apiFetch(`${API}/mcp-servers/catalog/runtimes`);
     if (!response.ok) throw new Error(`Failed to check MCP runtimes: ${response.status}`);
     return response.json();
 }
 
 export async function testMcpServer(id: number): Promise<McpServerTestResult> {
-    const response = await fetch(`${API}/mcp-servers/${id}/test`, { method: "POST" });
+    const response = await apiFetch(`${API}/mcp-servers/${id}/test`, { method: "POST" });
     if (!response.ok) throw new Error(await mcpErrorMessage(response, "test"));
     return response.json();
 }
 
 export async function testNewMcpServer(server: NewMcpServer): Promise<McpServerTestResult> {
-    const response = await fetch(`${API}/mcp-servers/test`, {
+    const response = await apiFetch(`${API}/mcp-servers/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(server),
@@ -860,13 +861,13 @@ export async function testNewMcpServer(server: NewMcpServer): Promise<McpServerT
 }
 
 export async function fetchMcpServerUsage(id: number): Promise<McpServerUsage[]> {
-    const response = await fetch(`${API}/mcp-servers/${id}/usage`);
+    const response = await apiFetch(`${API}/mcp-servers/${id}/usage`);
     if (!response.ok) throw new Error(`Failed to fetch MCP server usage: ${response.status}`);
     return response.json();
 }
 
 export async function deleteMcpServer(id: number): Promise<void> {
-    const response = await fetch(`${API}/mcp-servers/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/mcp-servers/${id}`, { method: "DELETE" });
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         const error: McpServerInUseError = new Error(body.message || `Failed to delete MCP server: ${response.status}`);
@@ -876,7 +877,7 @@ export async function deleteMcpServer(id: number): Promise<void> {
 }
 
 export async function fetchActionTypeTools(actionTypeId: number): Promise<ToolDefinition[]> {
-    const response = await fetch(`${API}/action-types/${actionTypeId}/tools`);
+    const response = await apiFetch(`${API}/action-types/${actionTypeId}/tools`);
     if (!response.ok) throw new Error(`Failed to fetch action type tools: ${response.status}`);
     return response.json();
 }
@@ -893,19 +894,19 @@ export interface Toolset {
 export type NewToolset = Omit<Toolset, "id">;
 
 export async function fetchToolsets(): Promise<Toolset[]> {
-    const response = await fetch(`${API}/toolsets`);
+    const response = await apiFetch(`${API}/toolsets`);
     if (!response.ok) throw new Error(`Failed to fetch toolsets: ${response.status}`);
     return response.json();
 }
 
 export async function fetchToolset(id: number): Promise<Toolset> {
-    const response = await fetch(`${API}/toolsets/${id}`);
+    const response = await apiFetch(`${API}/toolsets/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch toolset: ${response.status}`);
     return response.json();
 }
 
 export async function createToolset(toolset: NewToolset): Promise<Toolset> {
-    const response = await fetch(`${API}/toolsets`, {
+    const response = await apiFetch(`${API}/toolsets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toolset),
@@ -915,7 +916,7 @@ export async function createToolset(toolset: NewToolset): Promise<Toolset> {
 }
 
 export async function updateToolset(id: number, toolset: NewToolset): Promise<Toolset> {
-    const response = await fetch(`${API}/toolsets/${id}`, {
+    const response = await apiFetch(`${API}/toolsets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toolset),
@@ -925,7 +926,7 @@ export async function updateToolset(id: number, toolset: NewToolset): Promise<To
 }
 
 export async function deleteToolset(id: number): Promise<void> {
-    const response = await fetch(`${API}/toolsets/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/toolsets/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete toolset: ${response.status}`);
 }
 
@@ -951,13 +952,13 @@ export interface NewSecret {
 }
 
 export async function fetchSecrets(): Promise<Secret[]> {
-    const response = await fetch(`${API}/secrets`);
+    const response = await apiFetch(`${API}/secrets`);
     if (!response.ok) throw new Error(`Failed to fetch secrets: ${response.status}`);
     return response.json();
 }
 
 export async function createSecret(secret: NewSecret): Promise<Secret> {
-    const response = await fetch(`${API}/secrets`, {
+    const response = await apiFetch(`${API}/secrets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(secret),
@@ -969,7 +970,7 @@ export async function createSecret(secret: NewSecret): Promise<Secret> {
 }
 
 export async function updateSecret(id: number, secret: NewSecret): Promise<Secret> {
-    const response = await fetch(`${API}/secrets/${id}`, {
+    const response = await apiFetch(`${API}/secrets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(secret),
@@ -981,7 +982,7 @@ export async function updateSecret(id: number, secret: NewSecret): Promise<Secre
 }
 
 export async function deleteSecret(id: number): Promise<void> {
-    const response = await fetch(`${API}/secrets/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/secrets/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete secret: ${response.status}`);
 }
 
@@ -1000,13 +1001,13 @@ export interface RetentionConfig {
 }
 
 export async function fetchRetentionConfig(): Promise<RetentionConfig> {
-    const response = await fetch(`${API}/system/retention`);
+    const response = await apiFetch(`${API}/system/retention`);
     if (!response.ok) throw new Error(`Failed to fetch retention config: ${response.status}`);
     return response.json();
 }
 
 export async function updateRetentionConfig(config: RetentionConfig): Promise<RetentionConfig> {
-    const response = await fetch(`${API}/system/retention`, {
+    const response = await apiFetch(`${API}/system/retention`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
@@ -1035,7 +1036,7 @@ export interface EventSourceFilters {
 // ── Thread ────────────────────────────────────────────────────────
 
 export async function fetchThreadEntries(subjectId: number): Promise<ThreadEntry[]> {
-    const response = await fetch(`${API}/subjects/${subjectId}/thread`);
+    const response = await apiFetch(`${API}/subjects/${subjectId}/thread`);
     if (!response.ok) throw new Error(`Failed to fetch thread: ${response.status}`);
     return response.json();
 }
@@ -1052,7 +1053,7 @@ export interface SubjectMetrics {
 }
 
 export async function fetchSubjectMetrics(subjectId: number): Promise<SubjectMetrics> {
-    const response = await fetch(`${API}/subjects/${subjectId}/metrics`);
+    const response = await apiFetch(`${API}/subjects/${subjectId}/metrics`);
     if (!response.ok) throw new Error(`Failed to fetch subject metrics: ${response.status}`);
     return response.json();
 }
@@ -1116,7 +1117,7 @@ export async function fetchUsage(
     if (filterEngine) params.set("filterEngine", filterEngine);
     if (filterModel) params.set("filterModel", filterModel);
     if (filterTraceId) params.set("filterTraceId", filterTraceId);
-    const response = await fetch(`${API}/usage/ai?${params}`);
+    const response = await apiFetch(`${API}/usage/ai?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch usage: ${response.status}`);
     return response.json();
 }
@@ -1144,7 +1145,7 @@ export async function fetchDiskUsage(
     if (filterName) params.set("filterName", filterName);
     if (sortBy) params.set("sortBy", sortBy);
     if (sortOrder) params.set("sortOrder", sortOrder);
-    const response = await fetch(`${API}/usage/disk?${params}`);
+    const response = await apiFetch(`${API}/usage/disk?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch disk usage: ${response.status}`);
     return response.json();
 }
@@ -1166,13 +1167,13 @@ export async function fetchActivityLog(
     if (filterEntryType) params.set("filterEntryType", filterEntryType);
     if (filterLabels) params.set("filterLabels", filterLabels);
     if (filterTraceId) params.set("filterTraceId", filterTraceId);
-    const response = await fetch(`${API}/activity?${params}`);
+    const response = await apiFetch(`${API}/activity?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch activity log: ${response.status}`);
     return response.json();
 }
 
 export async function fetchActivityLogDetails(activityId: number): Promise<string> {
-    const response = await fetch(`${API}/activity/${activityId}/log`);
+    const response = await apiFetch(`${API}/activity/${activityId}/log`);
     if (!response.ok) throw new Error(`Failed to fetch activity log details: ${response.status}`);
     return response.text();
 }
@@ -1253,7 +1254,7 @@ export async function createAssistantSession(
     name?: string,
     subjectId?: number
 ): Promise<AssistantSessionInfo> {
-    const response = await fetch(`${API}/assistant/sessions`, {
+    const response = await apiFetch(`${API}/assistant/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, templateId, subjectId: subjectId }),
@@ -1267,13 +1268,13 @@ export async function createAssistantSession(
 }
 
 export async function fetchAssistantSessions(): Promise<AssistantSessionInfo[]> {
-    const response = await fetch(`${API}/assistant/sessions`);
+    const response = await apiFetch(`${API}/assistant/sessions`);
     if (!response.ok) throw new Error(`Failed to fetch sessions: ${response.status}`);
     return response.json();
 }
 
 export async function fetchAssistantSession(id: string): Promise<AssistantSessionInfo> {
-    const response = await fetch(`${API}/assistant/sessions/${id}`);
+    const response = await apiFetch(`${API}/assistant/sessions/${id}`);
     if (!response.ok) throw new Error(`Failed to fetch session: ${response.status}`);
     return response.json();
 }
@@ -1287,18 +1288,18 @@ export interface AssistantHistoryEvent {
 export async function fetchAssistantSessionHistory(
     sessionId: string
 ): Promise<AssistantHistoryEvent[]> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/history`);
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/history`);
     if (!response.ok) throw new Error(`Failed to fetch session history: ${response.status}`);
     return response.json();
 }
 
 export async function deleteAssistantSession(id: string): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${id}`, { method: "DELETE" });
+    const response = await apiFetch(`${API}/assistant/sessions/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Failed to delete session: ${response.status}`);
 }
 
 export async function sendAssistantMessage(sessionId: string, message: string): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/messages`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
@@ -1310,7 +1311,7 @@ export async function respondToAssistantPermission(
     sessionId: string, permissionId: string, allow: boolean,
     updatedInput?: Record<string, unknown>, always?: boolean
 ): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/permissions`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/permissions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ permissionId, allow, updatedInput, ...(always ? { always: true } : {}) }),
@@ -1319,7 +1320,7 @@ export async function respondToAssistantPermission(
 }
 
 export async function dismissAssistantCard(sessionId: string, cardId: string): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/dismiss-card`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/dismiss-card`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cardId }),
@@ -1328,7 +1329,7 @@ export async function dismissAssistantCard(sessionId: string, cardId: string): P
 }
 
 export async function fetchAssistantItems(sessionId: string): Promise<AssistantItem[]> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/items`);
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/items`);
     if (!response.ok) throw new Error(`Failed to fetch items: ${response.status}`);
     return response.json();
 }
@@ -1336,7 +1337,7 @@ export async function fetchAssistantItems(sessionId: string): Promise<AssistantI
 export async function fetchAssistantItemContent(
     sessionId: string, itemType: string, itemName: string
 ): Promise<Record<string, unknown>> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/sessions/${sessionId}/items/${itemType}/${encodeURIComponent(itemName)}`
     );
     if (!response.ok) throw new Error(`Failed to fetch item: ${response.status}`);
@@ -1344,7 +1345,7 @@ export async function fetchAssistantItemContent(
 }
 
 export async function applyAssistantSession(sessionId: string): Promise<AssistantApplyResult> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/apply`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/apply`, {
         method: "POST",
     });
     if (!response.ok) {
@@ -1357,7 +1358,7 @@ export async function applyAssistantSession(sessionId: string): Promise<Assistan
 export async function renameAssistantSession(
     sessionId: string, name: string
 ): Promise<AssistantSessionInfo> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
@@ -1367,7 +1368,7 @@ export async function renameAssistantSession(
 }
 
 export async function interruptAssistantSession(sessionId: string): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/interrupt`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/interrupt`, {
         method: "POST",
     });
     if (!response.ok) throw new Error("Failed to interrupt session");
@@ -1389,7 +1390,7 @@ export interface CreateAutoApprovalRequest {
 }
 
 export async function fetchAutoApprovals(sessionId: string): Promise<AutoApprovalRule[]> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/auto-approvals`);
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/auto-approvals`);
     if (!response.ok) throw new Error("Failed to fetch auto-approvals");
     return response.json();
 }
@@ -1397,7 +1398,7 @@ export async function fetchAutoApprovals(sessionId: string): Promise<AutoApprova
 export async function createAutoApproval(
     sessionId: string, data: CreateAutoApprovalRequest
 ): Promise<AutoApprovalRule> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/auto-approvals`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/auto-approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1410,7 +1411,7 @@ export async function createAutoApproval(
 }
 
 export async function deleteAutoApproval(sessionId: string, ruleId: string): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/sessions/${sessionId}/auto-approvals/${encodeURIComponent(ruleId)}`,
         { method: "DELETE" }
     );
@@ -1418,7 +1419,7 @@ export async function deleteAutoApproval(sessionId: string, ruleId: string): Pro
 }
 
 export async function setAllowAll(sessionId: string, enabled: boolean): Promise<void> {
-    const response = await fetch(`${API}/assistant/sessions/${sessionId}/allow-all`, {
+    const response = await apiFetch(`${API}/assistant/sessions/${sessionId}/allow-all`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled }),
@@ -1429,7 +1430,7 @@ export async function setAllowAll(sessionId: string, enabled: boolean): Promise<
 export async function setSubagentAllowAll(
     sessionId: string, subagentToolUseId: string, enabled: boolean
 ): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/sessions/${sessionId}/subagent-allow-all`,
         {
             method: "PUT",
@@ -1445,13 +1446,13 @@ export function assistantEventsUrl(sessionId: string): string {
 }
 
 export async function fetchAssistantTemplates(): Promise<SessionTemplate[]> {
-    const response = await fetch(`${API}/assistant/templates`);
+    const response = await apiFetch(`${API}/assistant/templates`);
     if (!response.ok) throw new Error("Failed to fetch templates");
     return response.json();
 }
 
 export async function fetchAssistantTemplate(templateId: string): Promise<SessionTemplate> {
-    const response = await fetch(`${API}/assistant/templates/${encodeURIComponent(templateId)}`);
+    const response = await apiFetch(`${API}/assistant/templates/${encodeURIComponent(templateId)}`);
     if (!response.ok) throw new Error("Failed to fetch template");
     return response.json();
 }
@@ -1459,7 +1460,7 @@ export async function fetchAssistantTemplate(templateId: string): Promise<Sessio
 export async function createAssistantTemplate(
     data: NewSessionTemplate
 ): Promise<SessionTemplate> {
-    const response = await fetch(`${API}/assistant/templates`, {
+    const response = await apiFetch(`${API}/assistant/templates`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1472,7 +1473,7 @@ export async function updateAssistantTemplate(
     templateId: string,
     data: NewSessionTemplate
 ): Promise<SessionTemplate> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/templates/${encodeURIComponent(templateId)}`,
         {
             method: "PUT",
@@ -1491,7 +1492,7 @@ export async function updateAssistantTemplateOverrides(
     templateId: string,
     data: SessionTemplateOverrides
 ): Promise<SessionTemplate> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/templates/${encodeURIComponent(templateId)}/overrides`,
         {
             method: "PUT",
@@ -1504,7 +1505,7 @@ export async function updateAssistantTemplateOverrides(
 }
 
 export async function deleteAssistantTemplateOverrides(templateId: string): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/templates/${encodeURIComponent(templateId)}/overrides`,
         { method: "DELETE" }
     );
@@ -1512,7 +1513,7 @@ export async function deleteAssistantTemplateOverrides(templateId: string): Prom
 }
 
 export async function deleteAssistantTemplate(templateId: string): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/assistant/templates/${encodeURIComponent(templateId)}`,
         { method: "DELETE" }
     );
@@ -1582,13 +1583,13 @@ export async function fetchTraces(
     if (filterStatus) params.set("filterStatus", filterStatus);
     if (filterEventId) params.set("filterEventId", String(filterEventId));
     if (filterSubjectId) params.set("filterSubjectId", String(filterSubjectId));
-    const response = await fetch(`${API}/traces?${params}`);
+    const response = await apiFetch(`${API}/traces?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch traces: ${response.status}`);
     return response.json();
 }
 
 export async function fetchTraceDetail(traceId: string): Promise<TraceDetail> {
-    const response = await fetch(`${API}/traces/${traceId}`);
+    const response = await apiFetch(`${API}/traces/${traceId}`);
     if (!response.ok) throw new Error(`Failed to fetch trace: ${response.status}`);
     return response.json();
 }
@@ -1596,13 +1597,13 @@ export async function fetchTraceDetail(traceId: string): Promise<TraceDetail> {
 export async function fetchTraceNodeDetail(
     traceId: string, nodeId: number
 ): Promise<TraceNodeDetailResponse> {
-    const response = await fetch(`${API}/traces/${traceId}/nodes/${nodeId}`);
+    const response = await apiFetch(`${API}/traces/${traceId}/nodes/${nodeId}`);
     if (!response.ok) throw new Error(`Failed to fetch node detail: ${response.status}`);
     return response.json();
 }
 
 export async function fetchSubjectTraces(subjectId: number): Promise<Trace[]> {
-    const response = await fetch(`${API}/subjects/${subjectId}/traces`);
+    const response = await apiFetch(`${API}/subjects/${subjectId}/traces`);
     if (!response.ok) throw new Error(`Failed to fetch subject traces: ${response.status}`);
     return response.json();
 }
@@ -1698,7 +1699,7 @@ export async function fetchInboxItems(
     if (filters.subjectId != null) params.set("subjectId", String(filters.subjectId));
     if (filters.actionType) params.set("actionType", filters.actionType);
     if (filters.search) params.set("search", filters.search);
-    const response = await fetch(`${API}/inbox?${params}`);
+    const response = await apiFetch(`${API}/inbox?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch inbox items: ${response.status}`);
     return response.json();
 }
@@ -1711,7 +1712,7 @@ export interface NewInboxItem {
 }
 
 export async function createInboxItem(data: NewInboxItem): Promise<InboxItem> {
-    const response = await fetch(`${API}/inbox`, {
+    const response = await apiFetch(`${API}/inbox`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1721,19 +1722,19 @@ export async function createInboxItem(data: NewInboxItem): Promise<InboxItem> {
 }
 
 export async function fetchInboxCount(): Promise<InboxCount> {
-    const response = await fetch(`${API}/inbox/count`);
+    const response = await apiFetch(`${API}/inbox/count`);
     if (!response.ok) throw new Error(`Failed to fetch inbox count: ${response.status}`);
     return response.json();
 }
 
 export async function fetchInboxItem(taskId: number): Promise<InboxItem> {
-    const response = await fetch(`${API}/inbox/${taskId}`);
+    const response = await apiFetch(`${API}/inbox/${taskId}`);
     if (!response.ok) throw new Error(`Failed to fetch inbox item: ${response.status}`);
     return response.json();
 }
 
 export async function completeInboxItem(taskId: number, data: Record<string, unknown>): Promise<void> {
-    const response = await fetch(`${API}/inbox/${taskId}/complete`, {
+    const response = await apiFetch(`${API}/inbox/${taskId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1782,13 +1783,13 @@ export type NewDashboard = Omit<Dashboard, "id" | "createdOn" | "updatedOn">;
 // ── Dashboard API ────────────────────────────────────────────────
 
 export async function fetchDashboards(): Promise<Dashboard[]> {
-    const response = await fetch(`${API}/dashboards`);
+    const response = await apiFetch(`${API}/dashboards`);
     if (!response.ok) throw new Error(`Failed to fetch dashboards: ${response.status}`);
     return response.json();
 }
 
 export async function createDashboard(data: NewDashboard): Promise<Dashboard> {
-    const response = await fetch(`${API}/dashboards`, {
+    const response = await apiFetch(`${API}/dashboards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1798,13 +1799,13 @@ export async function createDashboard(data: NewDashboard): Promise<Dashboard> {
 }
 
 export async function fetchDashboard(dashboardId: number): Promise<Dashboard> {
-    const response = await fetch(`${API}/dashboards/${dashboardId}`);
+    const response = await apiFetch(`${API}/dashboards/${dashboardId}`);
     if (!response.ok) throw new Error(`Failed to fetch dashboard: ${response.status}`);
     return response.json();
 }
 
 export async function updateDashboard(dashboardId: number, data: NewDashboard): Promise<Dashboard> {
-    const response = await fetch(`${API}/dashboards/${dashboardId}`, {
+    const response = await apiFetch(`${API}/dashboards/${dashboardId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1814,7 +1815,7 @@ export async function updateDashboard(dashboardId: number, data: NewDashboard): 
 }
 
 export async function deleteDashboard(dashboardId: number): Promise<void> {
-    const response = await fetch(`${API}/dashboards/${dashboardId}`, {
+    const response = await apiFetch(`${API}/dashboards/${dashboardId}`, {
         method: "DELETE",
     });
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to delete dashboard"));
@@ -1861,7 +1862,7 @@ export async function fetchWorkflowDefinitions(
     params.set("page", String(page));
     params.set("limit", String(limit));
     if (filterName) params.set("filterName", filterName);
-    const response = await fetch(`${API}/workflow/definitions?${params}`);
+    const response = await apiFetch(`${API}/workflow/definitions?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch workflow definitions: ${response.status}`);
     return response.json();
 }
@@ -1869,7 +1870,7 @@ export async function fetchWorkflowDefinitions(
 export async function createWorkflowDefinition(
     data: NewWorkflowDefinition
 ): Promise<WorkflowDefinition> {
-    const response = await fetch(`${API}/workflow/definitions`, {
+    const response = await apiFetch(`${API}/workflow/definitions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1879,7 +1880,7 @@ export async function createWorkflowDefinition(
 }
 
 export async function getWorkflowDefinition(id: number): Promise<WorkflowDefinition> {
-    const response = await fetch(`${API}/workflow/definitions/${id}`);
+    const response = await apiFetch(`${API}/workflow/definitions/${id}`);
     if (!response.ok) throw new Error(`Failed to get workflow definition: ${response.status}`);
     return response.json();
 }
@@ -1887,7 +1888,7 @@ export async function getWorkflowDefinition(id: number): Promise<WorkflowDefinit
 export async function updateWorkflowDefinition(
     id: number, data: UpdateWorkflowDefinition
 ): Promise<WorkflowDefinition> {
-    const response = await fetch(`${API}/workflow/definitions/${id}`, {
+    const response = await apiFetch(`${API}/workflow/definitions/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -1899,7 +1900,7 @@ export async function updateWorkflowDefinition(
 export async function updateWorkflowDefinitionContent(
     id: number, content: any
 ): Promise<void> {
-    const response = await fetch(`${API}/workflow/definitions/${id}/content`, {
+    const response = await apiFetch(`${API}/workflow/definitions/${id}/content`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(content),
@@ -1910,7 +1911,7 @@ export async function updateWorkflowDefinitionContent(
 export async function publishWorkflowDefinition(
     id: number
 ): Promise<WorkflowDefinitionVersion> {
-    const response = await fetch(`${API}/workflow/definitions/${id}/publish`, {
+    const response = await apiFetch(`${API}/workflow/definitions/${id}/publish`, {
         method: "POST",
     });
     if (!response.ok) {
@@ -1931,7 +1932,7 @@ export async function publishWorkflowDefinition(
 }
 
 export async function deleteWorkflowDefinition(id: number): Promise<void> {
-    const response = await fetch(`${API}/workflow/definitions/${id}`, {
+    const response = await apiFetch(`${API}/workflow/definitions/${id}`, {
         method: "DELETE",
     });
     if (!response.ok) throw new Error(`Failed to delete workflow definition: ${response.status}`);
@@ -1940,7 +1941,7 @@ export async function deleteWorkflowDefinition(id: number): Promise<void> {
 export async function listWorkflowDefinitionVersions(
     id: number
 ): Promise<WorkflowDefinitionVersion[]> {
-    const response = await fetch(`${API}/workflow/definitions/${id}/versions`);
+    const response = await apiFetch(`${API}/workflow/definitions/${id}/versions`);
     if (!response.ok) throw new Error(`Failed to list versions: ${response.status}`);
     return response.json();
 }
@@ -1948,7 +1949,7 @@ export async function listWorkflowDefinitionVersions(
 export async function getWorkflowDefinitionVersion(
     id: number, version: number
 ): Promise<WorkflowDefinitionVersion> {
-    const response = await fetch(`${API}/workflow/definitions/${id}/versions/${version}`);
+    const response = await apiFetch(`${API}/workflow/definitions/${id}/versions/${version}`);
     if (!response.ok) throw new Error(`Failed to get version: ${response.status}`);
     return response.json();
 }
@@ -2027,7 +2028,7 @@ export interface HistoryEntryInfo {
  * @returns the new run
  */
 export async function rerunWorkflowRun(runId: number): Promise<WorkflowInstanceInfo> {
-    const response = await fetch(`${API}/workflow/runs/${runId}/rerun`, { method: "POST" });
+    const response = await apiFetch(`${API}/workflow/runs/${runId}/rerun`, { method: "POST" });
     if (!response.ok) {
         throw new Error(await extractErrorMessage(response, "Failed to re-run workflow run"));
     }
@@ -2051,7 +2052,7 @@ export interface WorkflowRunAiSummary {
  * @param runId the run
  */
 export async function generateWorkflowRunAiSummary(runId: number): Promise<void> {
-    const response: Response = await fetch(`${API}/workflow/runs/${runId}/ai-summary`, { method: "POST" });
+    const response: Response = await apiFetch(`${API}/workflow/runs/${runId}/ai-summary`, { method: "POST" });
     if (!response.ok) {
         throw new Error(await extractErrorMessage(response, "Failed to request the run summary"));
     }
@@ -2064,7 +2065,7 @@ export async function generateWorkflowRunAiSummary(runId: number): Promise<void>
  * @returns the run's labels as stored (trimmed, without blanks or duplicates)
  */
 export async function setWorkflowRunLabels(runId: number, labels: string[]): Promise<string[]> {
-    const response = await fetch(`${API}/workflow/runs/${runId}/labels`, {
+    const response = await apiFetch(`${API}/workflow/runs/${runId}/labels`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ labels }),
@@ -2079,7 +2080,7 @@ export async function setWorkflowRunLabels(runId: number, labels: string[]): Pro
 export async function cancelWorkflowRun(
     runId: number
 ): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/workflow/runs/${runId}/cancel`, {
             method: "POST",
         });
@@ -2137,13 +2138,13 @@ export async function fetchWorkflowRuns(
     (filters.labels ?? []).forEach((l) => params.append("label", l));
     if (filters.triggerEventId) params.set("triggerEventId", filters.triggerEventId);
     if (filters.eventId) params.set("eventId", filters.eventId);
-    const response = await fetch(`${API}/workflow/runs?${params}`);
+    const response = await apiFetch(`${API}/workflow/runs?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch workflow runs: ${response.status}`);
     return response.json();
 }
 
 export async function getWorkflowRun(runId: number): Promise<WorkflowInstanceInfo> {
-    const response = await fetch(`${API}/workflow/runs/${runId}`);
+    const response = await apiFetch(`${API}/workflow/runs/${runId}`);
     if (!response.ok) throw new Error(`Failed to fetch workflow run: ${response.status}`);
     return response.json();
 }
@@ -2173,7 +2174,7 @@ export interface StreamEventWorkflowSuggestion {
 export async function triggerStreamEventWorkflow(
     eventId: string, data: TriggerStreamEventWorkflowRequest
 ): Promise<WorkflowInstanceInfo> {
-    const response = await fetch(`${API}/stream/events/${encodeURIComponent(eventId)}/runs`, {
+    const response = await apiFetch(`${API}/stream/events/${encodeURIComponent(eventId)}/runs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2193,7 +2194,7 @@ export async function triggerStreamEventWorkflow(
 export async function fetchStreamEventWorkflowSuggestions(
     eventId: string
 ): Promise<StreamEventWorkflowSuggestion[]> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/stream/events/${encodeURIComponent(eventId)}/workflow-suggestions`);
     if (!response.ok) {
         throw new Error(await extractErrorMessage(response, "Failed to fetch workflow suggestions"));
@@ -2223,7 +2224,7 @@ export interface ScheduleTrigger extends NewScheduleTrigger {
 }
 
 export async function fetchScheduleTriggers(definitionId: number): Promise<ScheduleTrigger[]> {
-    const response = await fetch(`${API}/workflow/definitions/${definitionId}/triggers/schedules`);
+    const response = await apiFetch(`${API}/workflow/definitions/${definitionId}/triggers/schedules`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch schedule triggers"));
     return response.json();
 }
@@ -2231,7 +2232,7 @@ export async function fetchScheduleTriggers(definitionId: number): Promise<Sched
 export async function createScheduleTrigger(
     definitionId: number, data: NewScheduleTrigger
 ): Promise<ScheduleTrigger> {
-    const response = await fetch(`${API}/workflow/definitions/${definitionId}/triggers/schedules`, {
+    const response = await apiFetch(`${API}/workflow/definitions/${definitionId}/triggers/schedules`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2243,7 +2244,7 @@ export async function createScheduleTrigger(
 export async function updateScheduleTrigger(
     definitionId: number, triggerId: number, data: NewScheduleTrigger
 ): Promise<ScheduleTrigger> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/workflow/definitions/${definitionId}/triggers/schedules/${triggerId}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -2254,7 +2255,7 @@ export async function updateScheduleTrigger(
 }
 
 export async function deleteScheduleTrigger(definitionId: number, triggerId: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/workflow/definitions/${definitionId}/triggers/schedules/${triggerId}`, {
             method: "DELETE",
         });
@@ -2268,7 +2269,7 @@ export async function fetchWorkflowDefinitionRuns(
     params.set("page", String(page));
     params.set("limit", String(limit));
     if (status) params.set("status", status);
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/workflow/definitions/${definitionId}/runs?${params}`);
     if (!response.ok) throw new Error(`Failed to fetch definition runs: ${response.status}`);
     return response.json();
@@ -2322,19 +2323,19 @@ export async function fetchEventSources(
     params.set("limit", String(limit));
     if (filterName) params.set("filterName", filterName);
     if (filterType) params.set("filterType", filterType);
-    const response = await fetch(`${API}/event-sources?${params}`);
+    const response = await apiFetch(`${API}/event-sources?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event sources"));
     return response.json();
 }
 
 export async function fetchEventSource(eventSourceId: string): Promise<EventSourceConfig> {
-    const response = await fetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`);
+    const response = await apiFetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event source"));
     return response.json();
 }
 
 export async function createEventSource(data: NewEventSource): Promise<EventSourceConfig> {
-    const response = await fetch(`${API}/event-sources`, {
+    const response = await apiFetch(`${API}/event-sources`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2344,7 +2345,7 @@ export async function createEventSource(data: NewEventSource): Promise<EventSour
 }
 
 export async function updateEventSource(eventSourceId: string, data: NewEventSource): Promise<EventSourceConfig> {
-    const response = await fetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`, {
+    const response = await apiFetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2354,14 +2355,14 @@ export async function updateEventSource(eventSourceId: string, data: NewEventSou
 }
 
 export async function deleteEventSource(eventSourceId: string): Promise<void> {
-    const response = await fetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`, {
+    const response = await apiFetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}`, {
         method: "DELETE",
     });
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to delete event source"));
 }
 
 export async function fetchEventSourceStatus(eventSourceId: string): Promise<EventSourceStatus> {
-    const response = await fetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}/status`);
+    const response = await apiFetch(`${API}/event-sources/${encodeURIComponent(eventSourceId)}/status`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event source status"));
     return response.json();
 }
@@ -2383,7 +2384,7 @@ export async function fetchEventSourcePollLogs(
     const params = new URLSearchParams();
     params.set("page", String(page));
     params.set("limit", String(limit));
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/event-sources/${encodeURIComponent(eventSourceId)}/logs?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch poll logs"));
     return response.json();
@@ -2433,13 +2434,13 @@ export async function fetchStreamEvents(
     if (filterEventSourceId) params.set("filterEventSourceId", filterEventSourceId);
     if (filterRef) params.set("filterRef", filterRef);
     if (filterActor) params.set("filterActor", filterActor);
-    const response = await fetch(`${API}/stream/events?${params}`);
+    const response = await apiFetch(`${API}/stream/events?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch stream events"));
     return response.json();
 }
 
 export async function fetchStreamEvent(eventId: string): Promise<StreamEvent> {
-    const response = await fetch(`${API}/stream/events/${encodeURIComponent(eventId)}`);
+    const response = await apiFetch(`${API}/stream/events/${encodeURIComponent(eventId)}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch stream event"));
     return response.json();
 }
@@ -2456,7 +2457,7 @@ export interface EventSchemaSummary {
  * @returns summaries sorted by type
  */
 export async function fetchEventSchemas(): Promise<EventSchemaSummary[]> {
-    const response = await fetch(`${API}/schemas/events`);
+    const response = await apiFetch(`${API}/schemas/events`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event schemas"));
     return response.json();
 }
@@ -2468,7 +2469,7 @@ export async function fetchEventSchemas(): Promise<EventSchemaSummary[]> {
  * @returns the schema
  */
 export async function fetchEventSchema(eventType: string): Promise<JsonSchema> {
-    const response = await fetch(`${API}/schemas/events/${encodeURIComponent(eventType)}`);
+    const response = await apiFetch(`${API}/schemas/events/${encodeURIComponent(eventType)}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event schema"));
     return response.json();
 }
@@ -2527,7 +2528,7 @@ export interface EventProcessingEntry {
 
 /** Makes a failed, exhausted or filter_error processing entry due for retry (one more attempt if exhausted). */
 export async function retryEventProcessing(eventId: string, ledgerId: number): Promise<EventProcessingEntry> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/stream/events/${encodeURIComponent(eventId)}/processing/${ledgerId}/retry`,
         { method: "POST" });
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to retry event processing"));
@@ -2538,7 +2539,7 @@ export async function fetchEventProcessing(eventId: string): Promise<{
     items: EventProcessingEntry[];
     totalCount: number;
 }> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/stream/events/${encodeURIComponent(eventId)}/processing`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event processing"));
     return response.json();
@@ -2582,19 +2583,19 @@ export async function fetchSubscriptions(
     params.set("page", String(page));
     params.set("limit", String(limit));
     if (filterName) params.set("filterName", filterName);
-    const response = await fetch(`${API}/subscriptions?${params}`);
+    const response = await apiFetch(`${API}/subscriptions?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch subscriptions"));
     return response.json();
 }
 
 export async function fetchSubscription(subscriptionId: number): Promise<Subscription> {
-    const response = await fetch(`${API}/subscriptions/${subscriptionId}`);
+    const response = await apiFetch(`${API}/subscriptions/${subscriptionId}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch subscription"));
     return response.json();
 }
 
 export async function createSubscription(data: NewSubscription): Promise<Subscription> {
-    const response = await fetch(`${API}/subscriptions`, {
+    const response = await apiFetch(`${API}/subscriptions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2604,7 +2605,7 @@ export async function createSubscription(data: NewSubscription): Promise<Subscri
 }
 
 export async function updateSubscription(subscriptionId: number, data: NewSubscription): Promise<Subscription> {
-    const response = await fetch(`${API}/subscriptions/${subscriptionId}`, {
+    const response = await apiFetch(`${API}/subscriptions/${subscriptionId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2614,7 +2615,7 @@ export async function updateSubscription(subscriptionId: number, data: NewSubscr
 }
 
 export async function deleteSubscription(subscriptionId: number): Promise<void> {
-    const response = await fetch(`${API}/subscriptions/${subscriptionId}`, {
+    const response = await apiFetch(`${API}/subscriptions/${subscriptionId}`, {
         method: "DELETE",
     });
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to delete subscription"));
@@ -2646,7 +2647,7 @@ export interface SubscriptionPreviewResponse {
 export async function previewSubscriptionFilter(
     data: SubscriptionPreviewRequest
 ): Promise<SubscriptionPreviewResponse> {
-    const response = await fetch(`${API}/subscriptions/preview`, {
+    const response = await apiFetch(`${API}/subscriptions/preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -2695,7 +2696,7 @@ export interface LineageGraph {
 /** Fetches the upstream ("origin") or downstream ("results") lineage graph of an entity. */
 export async function fetchLineage(entityType: LineageEntityType, id: string | number,
     direction: "upstream" | "downstream" | "both" = "both"): Promise<LineageGraph> {
-    const response = await fetch(
+    const response = await apiFetch(
         `${API}/lineage/${entityType}/${encodeURIComponent(String(id))}?direction=${direction}`);
     if (!response.ok) throw new Error(`Failed to fetch lineage: ${response.status}`);
     return response.json();
@@ -2859,7 +2860,7 @@ export async function fetchWorkflowRunStatusSummary(
     setLabels(params, options.labels);
     if (options.since) params.set("since", options.since);
     if (options.failedLimit != null) params.set("failedLimit", String(options.failedLimit));
-    const response = await fetch(`${API}/workflow/runs/summary?${params}`);
+    const response = await apiFetch(`${API}/workflow/runs/summary?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch run summary"));
     return response.json();
 }
@@ -2871,7 +2872,7 @@ export async function fetchWaitingWorkflowRuns(
     const params = new URLSearchParams();
     setLabels(params, labels);
     if (limit != null) params.set("limit", String(limit));
-    const response = await fetch(`${API}/workflow/runs/waiting?${params}`);
+    const response = await apiFetch(`${API}/workflow/runs/waiting?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch waiting runs"));
     return response.json();
 }
@@ -2880,14 +2881,14 @@ export async function fetchWaitingWorkflowRuns(
 export async function fetchWorkflowSchedules(limit?: number): Promise<WorkflowScheduleSummary[]> {
     const params = new URLSearchParams();
     if (limit != null) params.set("limit", String(limit));
-    const response = await fetch(`${API}/workflow/schedules?${params}`);
+    const response = await apiFetch(`${API}/workflow/schedules?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch schedules"));
     return response.json();
 }
 
 /** Fetches health of every event source (`GET /event-sources/health`). */
 export async function fetchEventSourceHealth(): Promise<EventSourceHealth[]> {
-    const response = await fetch(`${API}/event-sources/health`);
+    const response = await apiFetch(`${API}/event-sources/health`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event source health"));
     return response.json();
 }
@@ -2898,7 +2899,7 @@ export async function fetchSubscriptionProcessingSummary(
 ): Promise<SubscriptionProcessingSummary[]> {
     const params = new URLSearchParams();
     if (since) params.set("since", since);
-    const response = await fetch(`${API}/subscriptions/summary?${params}`);
+    const response = await apiFetch(`${API}/subscriptions/summary?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch subscription summary"));
     return response.json();
 }
@@ -2910,7 +2911,7 @@ export async function fetchProcessingFailures(
     const params = new URLSearchParams();
     if (limit != null) params.set("limit", String(limit));
     if (since) params.set("since", since);
-    const response = await fetch(`${API}/stream/processing/failures?${params}`);
+    const response = await apiFetch(`${API}/stream/processing/failures?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch processing failures"));
     return response.json();
 }
@@ -2923,7 +2924,7 @@ export async function fetchEventVolumeHistogram(
     if (since) params.set("since", since);
     if (bucket) params.set("bucket", bucket);
     if (eventSourceId) params.set("eventSourceId", eventSourceId);
-    const response = await fetch(`${API}/stream/events/histogram?${params}`);
+    const response = await apiFetch(`${API}/stream/events/histogram?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch event volume"));
     return response.json();
 }
@@ -2937,7 +2938,7 @@ export async function fetchAiUsageSummary(
     if (options.since) params.set("since", options.since);
     setLabels(params, options.labels);
     if (options.limit != null) params.set("limit", String(options.limit));
-    const response = await fetch(`${API}/usage/ai/summary?${params}`);
+    const response = await apiFetch(`${API}/usage/ai/summary?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch AI usage summary"));
     return response.json();
 }

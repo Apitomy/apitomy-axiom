@@ -128,6 +128,18 @@ Invalid `max-attempts`, `retry-initial-delay` or `retry-max-delay` values stop A
 | `axiom.secrets.expiry-warning-days` | int | `7` | | `AXIOM_SECRETS_EXPIRY_WARNING_DAYS` | Warning window (days before expiry) for secrets without a per-secret override. |
 | `axiom.secrets.expiry-check-interval` | interval | `15m` | `%test`: `off` | `AXIOM_SECRETS_EXPIRY_CHECK_INTERVAL` | How often secret expirations are checked (first check 1 minute after startup). |
 
+## Local API Protection
+
+Axiom rejects requests with `403` to protect its unauthenticated API from malicious web pages in your
+browser (DNS rebinding and cross-site request forgery). See
+[Protection Against Malicious Web Pages](configuring-axiom.md#protection-against-malicious-web-pages).
+
+| Property | Type | Default | Env var | Description |
+|----------|------|---------|---------|-------------|
+| `axiom.security.host-check.enabled` | boolean | `true` | `AXIOM_SECURITY_HOST_CHECK_ENABLED` | Reject requests whose `Host` header is not `localhost`, `127.0.0.1`, `[::1]` or listed in `axiom.security.allowed-hosts`. |
+| `axiom.security.allowed-hosts` | list | empty | `AXIOM_SECURITY_ALLOWED_HOSTS` | Extra host names (comma-separated, no port) accepted in the `Host` header, e.g. `axiom.example.com`. |
+| `axiom.security.allowed-origins` | list | empty | `AXIOM_SECURITY_ALLOWED_ORIGINS` | Extra origins (comma-separated, e.g. `https://tools.example.com`) allowed to send state-changing requests. |
+
 ## MCP
 
 | Property | Type | Default | Env var | Description |

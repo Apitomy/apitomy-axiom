@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import type { ChangeSet } from "@apitomy/flow-ui";
 import { extractErrorMessage, getApiBaseUrl } from "./api";
 import { sseClient } from "./sse";
@@ -166,7 +167,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
         init.headers = { "Content-Type": "application/json" };
         init.body = JSON.stringify(body);
     }
-    const response = await fetch(`${API}${path}`, init);
+    const response = await apiFetch(`${API}${path}`, init);
     if (!response.ok) {
         const message = await extractErrorMessage(response, `${method} ${path} failed`);
         let parsed: unknown;

@@ -46,6 +46,34 @@ the UI, without restarting the server. The UI setting takes precedence over
 |----------|---------|--------------|
 | `quarkus.http.port` | `9090` (`9191` in the `prod` profile) | HTTP port of the UI and REST API (`/api/v1`) |
 | `quarkus.http.host` | `127.0.0.1` in the `prod` profile | Address to listen on. Axiom has no authentication, so it accepts local connections only by default; set `0.0.0.0` to listen on all interfaces and protect access yourself |
+| `axiom.security.host-check.enabled` | `true` | Reject requests whose `Host` header is not a loopback name or listed in `axiom.security.allowed-hosts` |
+| `axiom.security.allowed-hosts` | empty | Extra host names accepted in the `Host` header (comma-separated, no port) |
+| `axiom.security.allowed-origins` | empty | Extra origins allowed to send state-changing requests (comma-separated) |
+
+#### Protection Against Malicious Web Pages
+
+Axiom has no authentication, so any web page open in your browser could try to call it on `localhost`.
+Axiom therefore rejects such requests with `403 Forbidden`:
+
+- **Host check** (against DNS rebinding): every request, including the UI and the event stream, must use
+  the host name `localhost`, `127.0.0.1` or `[::1]` (any port), or a host listed in
+  `axiom.security.allowed-hosts`.
+- **Origin check**: a `POST`, `PUT`, `PATCH` or `DELETE` request that carries an `Origin` header must come
+  from the same host and port as the request, from a loopback host on any port, or from an origin listed in
+  `axiom.security.allowed-origins`.
+- **Client header**: a `POST`, `PUT`, `PATCH` or `DELETE` request sent by a browser (it has an `Origin`
+  header, or a `Sec-Fetch-Site` header other than `none`) must carry a non-empty `X-Axiom-Client` header.
+  The Axiom UI sends `X-Axiom-Client: axiom-ui`. Axiom has no CORS configuration, so other web sites
+  cannot send this header.
+
+Clients outside a browser (scripts using `AXIOM_API_URL`, `curl`, the SDK, agents, webhooks) send no
+`Origin` header and are only subject to the Host check.
+
+If you listen on another interface (`quarkus.http.host=0.0.0.0`) and open Axiom by a name or address
+other than `localhost`, add that host name (and the name used by any reverse proxy) to
+`axiom.security.allowed-hosts`, for example `AXIOM_SECURITY_ALLOWED_HOSTS=axiom.lan,192.168.1.20`.
+Alternatively, set `axiom.security.host-check.enabled=false` to accept any host name; the Origin and
+client header checks stay active.
 
 ### AI Agents
 
