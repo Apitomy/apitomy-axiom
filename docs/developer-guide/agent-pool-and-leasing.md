@@ -135,17 +135,20 @@ interruption it first calls `Agent.cancel(executionId)` and `future.cancel(true)
 
 ### Task Cancellation
 
-Cancelling a task does **not** release its lease or stop the agent:
+Cancelling a task stops its agent and releases its lease:
 
 - `SubjectsResourceImpl.cancelTask` marks the task `Failed` with output `Cancelled by user` and completes its
   trace.
 - `WorkflowExecutionService.cancelWorkflowRun` marks the run's `Pending`/`InProgress` tasks `Failed` with
   output `Cancelled: workflow was cancelled`.
 
-Neither calls `Agent.cancel` nor `AgentPool.release`. The agent keeps running and the slot stays leased
-until `execute` completes (bounded by the action type's `timeoutSeconds`, default `120`). The completion
-callback still releases the lease; `onTaskCompleted` then sees via `TaskFinishGuard.lockRunAndCheckUnfinished`
-that the task is already finished, discards the result, and calls `releaseFinishedTaskResources` (temp file
+Both then call `TaskExecutionService.cancelRunningTask(taskId)`. Agent tasks are launched with execution ID
+`task-<taskId>` and tracked in an in-memory map until `execute` completes. `cancelRunningTask` removes the
+entry, calls `Agent.cancel(executionId)` to kill the agent process, and runs the task's `releaseLease`. It
+does nothing for tasks with no agent in flight (pending, script or node tasks). Because `releaseLease` is
+guarded by the same `AtomicBoolean`, the completion callback that fires when the killed process exits does
+not release a second time; `onTaskCompleted` then sees via `TaskFinishGuard.lockRunAndCheckUnfinished` that
+the task is already finished, discards the result, and calls `releaseFinishedTaskResources` (temp file
 cleanup and next-task dispatch).
 
 ---

@@ -45,6 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -56,6 +58,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TaskExecutionService {
 
     private static final Logger LOG = Logger.getLogger(TaskExecutionService.class);
+
+    /** Agent executions in flight, by task ID, so cancellation can stop the agent and free its lease. */
+    private final Map<Long, RunningAgentTask> runningAgentTasks = new ConcurrentHashMap<>();
+
+    /**
+     * An agent execution in flight.
+     *
+     * @param lease        the lease held by the execution
+     * @param executionId  the execution ID passed to the agent
+     * @param releaseLease releases the lease at most once
+     */
+    private record RunningAgentTask(AgentLease lease, String executionId, Runnable releaseLease) { }
 
     @Inject
     AgentPool agentPool;
@@ -352,8 +366,10 @@ public class TaskExecutionService {
         }
 
         String prompt = resolvePromptTemplate(actionTypeEntity, task);
+        String executionId = "task-" + task.id;
         AgentRequest request = AgentRequest.builder()
                 .taskId(task.id)
+                .executionId(executionId)
                 .actionType(task.actionType)
                 .prompt(prompt != null ? prompt : task.input)
                 .workingDirectory(workspace)
@@ -371,17 +387,50 @@ public class TaskExecutionService {
 
         // Execute asynchronously. The callbacks run on the agent's thread (typically a common
         // ForkJoinPool worker), so the logging context is captured here and re-applied there.
-        lease.agent().execute(request)
+        RunningAgentTask running = new RunningAgentTask(lease, executionId, releaseLease);
+        runningAgentTasks.put(task.id, running);
+        CompletableFuture<AgentResult> execution;
+        try {
+            execution = lease.agent().execute(request);
+        } catch (RuntimeException e) {
+            runningAgentTasks.remove(task.id, running);
+            throw e;
+        }
+        execution
                 .thenAccept(LogContext.wrap((AgentResult result) -> {
+                    runningAgentTasks.remove(task.id, running);
                     releaseLease.run();
                     onTaskCompleted(task.id, result);
                 }))
                 .exceptionally(LogContext.wrap((Throwable throwable) -> {
+                    runningAgentTasks.remove(task.id, running);
                     releaseLease.run();
                     LOG.errorf(throwable, "Task %d execution failed unexpectedly", task.id);
                     failTask(task.id, "Unexpected error: " + FailureDiagnostics.rootCauseMessage(throwable), throwable);
                     return null;
                 }));
+    }
+
+    /**
+     * Stops the agent running a cancelled task and releases its lease. Best-effort and idempotent: does
+     * nothing when the task has no agent execution in flight (pending, script or node tasks, or already
+     * finished). The lease is released at most once; the agent's completion callback, which still fires
+     * when the killed process exits, finds it already released and discards the result.
+     *
+     * @param taskId the cancelled task
+     */
+    public void cancelRunningTask(Long taskId) {
+        RunningAgentTask running = runningAgentTasks.remove(taskId);
+        if (running == null) {
+            return;
+        }
+        try {
+            running.lease().agent().cancel(running.executionId());
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Failed to stop the agent of cancelled task %d", taskId);
+        }
+        running.releaseLease().run();
+        LOG.infof("Stopped the agent of cancelled task %d and released its lease", taskId);
     }
 
     /**
