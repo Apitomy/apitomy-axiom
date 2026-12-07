@@ -432,6 +432,55 @@ class JiraEventSourcePollerTest {
         assertNull(poller.resolveEmail(config("{\"email\":\"\"}")));
     }
 
+    @Test
+    void token_configuredSecret_isResolved() {
+        poller.environmentResolver = new StubResolver(Map.of("MY_JIRA", "tok"));
+
+        assertEquals("tok", poller.resolveToken(source("MY_JIRA")));
+    }
+
+    @Test
+    void token_expiredConfiguredSecret_throws() {
+        StubResolver resolver = new StubResolver(Map.of("MY_JIRA", "tok"));
+        resolver.expired.add("MY_JIRA");
+        poller.environmentResolver = resolver;
+
+        assertThrows(io.apitomy.axiom.core.services.ExpiredSecretException.class,
+                () -> poller.resolveToken(source("MY_JIRA")));
+    }
+
+    @Test
+    void token_missingConfiguredSecret_throwsInsteadOfFallingBack() {
+        poller.environmentResolver = new StubResolver(Map.of("JIRA_API_TOKEN", "default"));
+
+        assertThrows(io.apitomy.axiom.core.services.MissingSecretException.class,
+                () -> poller.resolveToken(source("DELETED")));
+    }
+
+    @Test
+    void token_noConfiguredSecret_usesDefaultSecret() {
+        poller.environmentResolver = new StubResolver(Map.of("JIRA_API_TOKEN", "default"));
+
+        assertEquals("default", poller.resolveToken(source(null)));
+    }
+
+    @Test
+    void token_expiredDefaultSecret_throws() {
+        StubResolver resolver = new StubResolver(Map.of("JIRA_API_TOKEN", "default"));
+        resolver.expired.add("JIRA_API_TOKEN");
+        poller.environmentResolver = resolver;
+
+        assertThrows(io.apitomy.axiom.core.services.ExpiredSecretException.class,
+                () -> poller.resolveToken(source(null)));
+    }
+
+    private static EventSourceEntity source(String secretName) {
+        EventSourceEntity es = new EventSourceEntity();
+        es.id = SOURCE_ID;
+        es.secretName = secretName;
+        return es;
+    }
+
     private static JsonNode config(String json) {
         try {
             return MAPPER.readTree(json);
@@ -443,6 +492,7 @@ class JiraEventSourcePollerTest {
     /** Environment resolver stub that resolves {@code ${secret:NAME}} from an in-memory map. */
     static class StubResolver extends io.apitomy.axiom.core.services.EnvironmentResolver {
         private final Map<String, String> secrets;
+        final Set<String> expired = new HashSet<>();
 
         StubResolver(Map<String, String> secrets) {
             this.secrets = secrets;
@@ -460,6 +510,14 @@ class JiraEventSourcePollerTest {
                         "Secret '" + m.group(1) + "' does not exist");
             }
             return v;
+        }
+
+        @Override
+        public String resolveSecretIfPresent(String name) {
+            if (expired.contains(name)) {
+                throw new io.apitomy.axiom.core.services.ExpiredSecretException(name, Instant.EPOCH);
+            }
+            return secrets.get(name);
         }
     }
 

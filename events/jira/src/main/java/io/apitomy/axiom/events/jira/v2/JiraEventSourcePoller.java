@@ -5,9 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import io.apitomy.axiom.core.entities.EventSourcePollLogEntity;
 import io.apitomy.axiom.core.entities.EventSourceEntity;
-import io.apitomy.axiom.core.entities.SecretEntity;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
-import io.apitomy.axiom.core.services.EncryptionService;
 import io.apitomy.axiom.core.services.EnvironmentResolver;
 import io.apitomy.axiom.core.services.MissingSecretException;
 import io.apitomy.axiom.events.core.ApiResult;
@@ -48,9 +46,6 @@ public class JiraEventSourcePoller {
 
     @Inject
     ObjectMapper objectMapper;
-
-    @Inject
-    EncryptionService encryptionService;
 
     @Inject
     EnvironmentResolver environmentResolver;
@@ -486,28 +481,27 @@ public class JiraEventSourcePoller {
     }
 
     /**
-     * Resolves the Jira API token, in this order: the secret named by the event source's
-     * {@code secretName}, the {@code JIRA_API_TOKEN} secret, then the {@code JIRA_API_TOKEN}
-     * environment variable. Legacy configurations store {@code email:api_token} in the secret.
+     * Resolves the Jira API token. When the event source names a {@code secretName}, that secret must
+     * exist. Otherwise the {@code JIRA_API_TOKEN} secret is used, then the {@code JIRA_API_TOKEN}
+     * environment variable. Expired secrets are never used. Legacy configurations store
+     * {@code email:api_token} in the secret.
      *
      * @param eventSource the event source
-     * @return the decrypted token, or null when none is configured
+     * @return the decrypted token, or {@code null} when none is configured
+     * @throws MissingSecretException when the configured secret does not exist, or the secret used has
+     *                                expired or cannot be decrypted
      */
-    private String resolveToken(EventSourceEntity eventSource) {
-        // Per-event-source secret
+    String resolveToken(EventSourceEntity eventSource) {
+        // An explicitly configured secret must exist; the fallback chain applies only when none is set.
         if (eventSource.secretName != null && !eventSource.secretName.isBlank()) {
-            SecretEntity secret = SecretEntity.find("name", eventSource.secretName).firstResult();
-            if (secret != null) {
-                return encryptionService.decrypt(secret.encryptedValue);
+            String token = environmentResolver.resolveSecretIfPresent(eventSource.secretName);
+            if (token == null) {
+                throw new MissingSecretException("Secret '" + eventSource.secretName + "' does not exist");
             }
+            return token;
         }
-        // Default provider secret
-        SecretEntity secret = SecretEntity.find("name", "JIRA_API_TOKEN").firstResult();
-        if (secret != null) {
-            return encryptionService.decrypt(secret.encryptedValue);
-        }
-        // Environment variable fallback
-        return System.getenv("JIRA_API_TOKEN");
+        String token = environmentResolver.resolveSecretIfPresent("JIRA_API_TOKEN");
+        return token != null ? token : System.getenv("JIRA_API_TOKEN");
     }
 
     /**

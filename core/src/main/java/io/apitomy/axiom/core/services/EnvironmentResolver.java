@@ -107,11 +107,29 @@ public class EnvironmentResolver {
         return result.toString();
     }
 
+    /**
+     * Resolves a secret by name when it exists. Unlike {@link #resolveValue(String)}, a secret that does
+     * not exist is not an error, which suits optional fallback secrets.
+     *
+     * @param secretName the secret name
+     * @return the decrypted value, or {@code null} when no secret with that name exists
+     * @throws ExpiredSecretException when the secret has expired
+     * @throws MissingSecretException when the secret cannot be decrypted
+     */
+    public String resolveSecretIfPresent(String secretName) {
+        SecretEntity secret = SecretEntity.find("name", secretName).firstResult();
+        return secret == null ? null : decryptSecret(secretName, secret);
+    }
+
     private String lookupSecret(String secretName) {
         SecretEntity secret = SecretEntity.find("name", secretName).firstResult();
         if (secret == null) {
             throw new MissingSecretException("Secret '" + secretName + "' does not exist");
         }
+        return decryptSecret(secretName, secret);
+    }
+
+    private String decryptSecret(String secretName, SecretEntity secret) {
         if (secret.expiresOn != null && !Instant.now().isBefore(secret.expiresOn)) {
             throw new ExpiredSecretException(secretName, secret.expiresOn);
         }

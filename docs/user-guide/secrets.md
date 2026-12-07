@@ -87,9 +87,11 @@ References are resolved in:
 | MCP servers | **Environment** values (stdio) and **headers** (HTTP/SSE). |
 | Jira event sources | The Jira **email** setting, which may be plain text or a reference. |
 
-Jira event sources also take their API token from a secret, by name rather than by reference: the secret
-named in the event source's **secretName**, then a secret named `JIRA_API_TOKEN`, then the `JIRA_API_TOKEN`
-environment variable of the Axiom process.
+GitHub and Jira event sources also take their token from a secret, by name rather than by reference. If the
+event source selects a secret (**secretName**), that secret is used and must exist. Only when none is
+selected does Axiom fall back to a default secret (`GH_TOKEN` then `GITHUB_TOKEN` for GitHub,
+`JIRA_API_TOKEN` for Jira), then the environment variable of the same name in the Axiom process. An expired
+secret is never used, whether selected or a default.
 
 ### Missing, expired and undecryptable secrets
 
@@ -100,7 +102,9 @@ the key was replaced), resolution fails instead of passing on an empty or wrong 
 - For MCP servers and tools, the message names the server or tool, for example
   `MCP server 'github': Secret 'GH_TOKEN' does not exist`.
 - An AI Assistant session or tool test reports the error and does not start.
-- A Jira event source poll fails and the error appears in its poll log.
+- A GitHub or Jira event source poll fails and the error appears in its poll log (`Invalid GitHub
+  credentials` or `Invalid Jira credentials`), for example when its selected token secret has been deleted
+  or has expired.
 
 ## Expiration
 

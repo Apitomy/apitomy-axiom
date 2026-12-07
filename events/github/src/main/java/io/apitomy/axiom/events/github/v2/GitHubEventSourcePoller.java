@@ -4,9 +4,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.apitomy.axiom.core.entities.EventSourcePollLogEntity;
 import io.apitomy.axiom.core.entities.EventSourceEntity;
-import io.apitomy.axiom.core.entities.SecretEntity;
 import io.apitomy.axiom.core.events.model.NormalizedEvent;
-import io.apitomy.axiom.core.services.EncryptionService;
+import io.apitomy.axiom.core.services.EnvironmentResolver;
+import io.apitomy.axiom.core.services.MissingSecretException;
 import io.apitomy.axiom.events.core.EventStreamService;
 import io.apitomy.axiom.events.core.IngestTally;
 import io.apitomy.axiom.events.core.PersistOutcome;
@@ -46,7 +46,7 @@ GitHubEventSourcePoller {
     ObjectMapper objectMapper;
 
     @Inject
-    EncryptionService encryptionService;
+    EnvironmentResolver environmentResolver;
 
     private volatile boolean shuttingDown = false;
 
@@ -85,7 +85,15 @@ GitHubEventSourcePoller {
 
     private void pollEventSource(EventSourceEntity eventSource) {
         long startMs = System.currentTimeMillis();
-        String token = resolveToken(eventSource);
+        String token;
+        try {
+            token = resolveToken(eventSource);
+        } catch (MissingSecretException e) {
+            LOG.warnf("Invalid GitHub credentials for event source %s: %s", eventSource.id, e.getMessage());
+            recordPollLog(eventSource.id, "error", "Invalid GitHub credentials",
+                    e.getMessage(), 0, System.currentTimeMillis() - startMs);
+            return;
+        }
         List<String> repositories;
         try {
             JsonNode config = objectMapper.readTree(eventSource.configuration);
@@ -310,25 +318,33 @@ GitHubEventSourcePoller {
         return null;
     }
 
-    private String resolveToken(EventSourceEntity eventSource) {
-        // Per-event-source secret
+    /**
+     * Resolves the GitHub token. When the event source names a {@code secretName}, that secret must
+     * exist. Otherwise the {@code GH_TOKEN} then {@code GITHUB_TOKEN} secrets are used, then the
+     * environment variables of the same names. Expired secrets are never used.
+     *
+     * @param eventSource the event source
+     * @return the token, or {@code null} when none is configured (anonymous polling)
+     * @throws MissingSecretException when the configured secret does not exist, or the secret used has
+     *                                expired or cannot be decrypted
+     */
+    String resolveToken(EventSourceEntity eventSource) {
+        // An explicitly configured secret must exist; the fallback chain applies only when none is set.
         if (eventSource.secretName != null && !eventSource.secretName.isBlank()) {
-            SecretEntity secret = SecretEntity.find("name", eventSource.secretName).firstResult();
-            if (secret != null) {
-                return encryptionService.decrypt(secret.encryptedValue);
+            String token = environmentResolver.resolveSecretIfPresent(eventSource.secretName);
+            if (token == null) {
+                throw new MissingSecretException("Secret '" + eventSource.secretName + "' does not exist");
             }
+            return token;
         }
-        // Default provider secrets
         for (String defaultName : List.of("GH_TOKEN", "GITHUB_TOKEN")) {
-            SecretEntity secret = SecretEntity.find("name", defaultName).firstResult();
-            if (secret != null) {
-                return encryptionService.decrypt(secret.encryptedValue);
+            String token = environmentResolver.resolveSecretIfPresent(defaultName);
+            if (token != null) {
+                return token;
             }
         }
-        // Environment variable fallback
         String envToken = System.getenv("GH_TOKEN");
-        if (envToken == null) envToken = System.getenv("GITHUB_TOKEN");
-        return envToken;
+        return envToken != null ? envToken : System.getenv("GITHUB_TOKEN");
     }
 
     @Transactional
