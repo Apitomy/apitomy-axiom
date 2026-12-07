@@ -33,8 +33,9 @@ class SeedAgentsTest {
 
     @Test
     void noAgentMessageNamesTheMissingEngine() {
-        assertEquals("No enabled agent of type 'opencode' is configured for action type 'triage'. "
-                + "Add one under Components → Agents.", TaskExecutionService.noAgentMessage("opencode", "triage"));
+        assertEquals("No enabled agent of type 'opencode' with a capability matching 'action:triage' is "
+                + "configured for action type 'triage'. Add one under Components → Agents.",
+                TaskExecutionService.noAgentMessage("opencode", "triage"));
         assertEquals("No agent available for task type: triage", TaskExecutionService.noAgentMessage(null, "triage"));
     }
 }
