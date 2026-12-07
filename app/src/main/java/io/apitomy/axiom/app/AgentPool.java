@@ -98,6 +98,17 @@ public class AgentPool {
     }
 
     /**
+     * Whether at least one enabled agent of the given engine exists (busy or not), regardless of its
+     * capabilities.
+     *
+     * @param engine the agent type, or null/blank for any
+     * @return true if such an agent is configured
+     */
+    public boolean hasEnabledAgent(String engine) {
+        return hasEligibleAgent(null, engine, null);
+    }
+
+    /**
      * Whether at least one enabled agent could ever serve the work item, busy or not. Uses the same
      * matching rules as {@link #tryLease}: the explicitly assigned agent (if enabled and of the required
      * engine), otherwise any enabled agent of the required engine whose capabilities glob-match.
