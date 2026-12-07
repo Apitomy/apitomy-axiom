@@ -161,7 +161,7 @@ public class ImportExportService {
             ArrayNode arr = pack.putArray("subscriptions");
             for (Number id : request.getSubscriptionIds()) {
                 EventSubscriptionEntity entity = EventSubscriptionEntity.findById(id.longValue());
-                if (entity != null) arr.add(serializeSubscription(entity));
+                if (entity != null) arr.add(routeByWorkflowName(serializeSubscription(entity)));
             }
         }
 
@@ -1100,6 +1100,30 @@ public class ImportExportService {
             }
         }
         return n;
+    }
+
+    /**
+     * Rewrites the routing rules of an exported subscription to reference workflows by name instead of by
+     * this instance's numeric ID, so the pack can be imported elsewhere. Rules whose workflow no longer
+     * exists keep their ID.
+     *
+     * @param subscription the serialized subscription (modified in place)
+     * @return the same subscription
+     */
+    private ObjectNode routeByWorkflowName(ObjectNode subscription) {
+        if (subscription.get("routing") instanceof ArrayNode rules) {
+            for (JsonNode rule : rules) {
+                if (rule instanceof ObjectNode obj && obj.path("workflowDefinitionId").canConvertToLong()) {
+                    WorkflowDefinitionEntity definition =
+                            WorkflowDefinitionEntity.findById(obj.get("workflowDefinitionId").asLong());
+                    if (definition != null) {
+                        obj.remove("workflowDefinitionId");
+                        obj.put("workflowDefinitionName", definition.name);
+                    }
+                }
+            }
+        }
+        return subscription;
     }
 
     /**

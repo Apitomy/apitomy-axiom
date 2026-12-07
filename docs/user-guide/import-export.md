@@ -130,7 +130,7 @@ selected items are omitted. A trimmed example:
       "name": "New issues",
       "enabled": true,
       "filterExpression": "...",
-      "routing": [ { "type": "create-workflow", "workflowDefinitionId": 12 } ],
+      "routing": [ { "type": "create-workflow", "workflowDefinitionName": "Triage new issue" } ],
       "processEventsFrom": "2026-11-01T00:00:00Z"
     }
   ],
@@ -228,8 +228,10 @@ whole import is rolled back.
 Other import behavior:
 
 - Every imported workflow definition is published, creating its first version.
-- A subscription routing rule may use `workflowDefinitionName` instead of `workflowDefinitionId`; the name is
-  resolved to the target instance's ID during import.
+- Export writes subscription routing rules with `workflowDefinitionName`, so packs are portable between
+  instances. The name is resolved to the target instance's ID during import. A rule must set either the
+  name or the ID, not both. Older packs that use only `workflowDefinitionId` still import, but the ID must
+  exist on the target instance.
 - A new subscription with no `processEventsFrom` processes events from the time of import.
 - A dashboard with `isDefault: true` becomes the default only if no other dashboard is already the default.
 - A session template with no `templateId` gets a generated one.
@@ -284,10 +286,9 @@ curl -X POST -H "Content-Type: application/json" --data @GitHub_Triage.json \
 
 ## Limitations
 
-- **Subscriptions are not portable between instances as exported.** Export writes routing rules with the
-  source instance's numeric `workflowDefinitionId`. On another instance that ID usually does not exist (the
-  import fails with `UNKNOWN_WORKFLOW_DEFINITION`) or points at a different workflow. Before importing
-  elsewhere, edit the pack to replace `workflowDefinitionId` with `workflowDefinitionName`.
+- **Older packs that route by `workflowDefinitionId` are not portable.** On another instance that ID usually
+  does not exist (the import fails with `UNKNOWN_WORKFLOW_DEFINITION`) or points at a different workflow.
+  Re-export them, or replace `workflowDefinitionId` with `workflowDefinitionName`.
 - **Subscriptions keep their `processEventsFrom` timestamp**, so an imported subscription may process events
   from that point in time on the target instance.
 - Event sources keep their `enabled` flag, so an enabled source starts polling on the target instance once
