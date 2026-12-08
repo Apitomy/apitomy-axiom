@@ -251,7 +251,7 @@ export function SubjectsPage() {
                                 <Th>Reference</Th>
                                 <Th>Labels</Th>
                                 <Th>Updated</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

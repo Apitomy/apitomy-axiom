@@ -226,7 +226,7 @@ export function WorkflowDefinitionsPage() {
                                 <Th>Description</Th>
                                 <Th>Version</Th>
                                 <Th>Updated</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

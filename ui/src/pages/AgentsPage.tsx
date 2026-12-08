@@ -99,7 +99,7 @@ export function AgentsPage() {
                     <EmptyState><EmptyStateBody>No agents configured.</EmptyStateBody></EmptyState>
                 ) : (
                     <Table aria-label="Agents" variant="compact">
-                        <Thead><Tr><Th>Name</Th><Th>Type</Th><Th>Description</Th><Th>Capabilities</Th><Th /></Tr></Thead>
+                        <Thead><Tr><Th>Name</Th><Th>Type</Th><Th>Description</Th><Th>Capabilities</Th><Th screenReaderText="Actions" /></Tr></Thead>
                         <Tbody>
                             {agents.map((a) => (
                                 <Tr key={a.id} isClickable

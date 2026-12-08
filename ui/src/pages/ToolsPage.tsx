@@ -217,7 +217,7 @@ export function ToolsPage() {
                                     <Th>Name</Th>
                                     <Th>Description</Th>
                                     <Th>Labels</Th>
-                                    <Th />
+                                    <Th screenReaderText="Actions" />
                                 </Tr>
                             </Thead>
                             <Tbody>

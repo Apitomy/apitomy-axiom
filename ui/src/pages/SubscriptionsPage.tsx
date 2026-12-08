@@ -193,7 +193,7 @@ export function SubscriptionsPage() {
                                 <Th>Description</Th>
                                 <Th>Enabled</Th>
                                 <Th>Labels</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>

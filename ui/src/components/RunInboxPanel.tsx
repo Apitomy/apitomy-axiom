@@ -67,7 +67,7 @@ export function RunInboxPanel({ runId, onCountChange, onCompleted }: RunInboxPan
                             <Th>Title</Th>
                             <Th>Node</Th>
                             <Th>Created</Th>
-                            <Th />
+                            <Th screenReaderText="Actions" />
                         </Tr>
                     </Thead>
                     <Tbody>

@@ -256,7 +256,7 @@ export function EventSourcesPage() {
                                 <Th>Type</Th>
                                 <Th>Base URL</Th>
                                 <Th>Enabled</Th>
-                                <Th />
+                                <Th screenReaderText="Actions" />
                             </Tr>
                         </Thead>
                         <Tbody>
