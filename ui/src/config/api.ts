@@ -2577,12 +2577,13 @@ export interface NewSubscription {
 }
 
 export async function fetchSubscriptions(
-    page = 1, limit = 20, filterName?: string
+    page = 1, limit = 20, filterName?: string, filterLabels?: string
 ): Promise<SearchResults<Subscription>> {
     const params = new URLSearchParams();
     params.set("page", String(page));
     params.set("limit", String(limit));
     if (filterName) params.set("filterName", filterName);
+    if (filterLabels) params.set("filterLabels", filterLabels);
     const response = await apiFetch(`${API}/subscriptions?${params}`);
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch subscriptions"));
     return response.json();

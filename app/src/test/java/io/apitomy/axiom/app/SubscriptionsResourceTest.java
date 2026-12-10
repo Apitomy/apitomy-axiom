@@ -167,6 +167,46 @@ class SubscriptionsResourceTest {
     }
 
     @Test
+    void testListWithFilterLabels() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""
+                {
+                    "name": "labels-match-sub",
+                    "enabled": true,
+                    "labels": ["team:alpha", "env:prod"]
+                }
+                """)
+            .when()
+                .post(SUBSCRIPTIONS_PATH)
+            .then()
+                .statusCode(200);
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""
+                {
+                    "name": "labels-nomatch-sub",
+                    "enabled": true,
+                    "labels": ["team:alpha"]
+                }
+                """)
+            .when()
+                .post(SUBSCRIPTIONS_PATH)
+            .then()
+                .statusCode(200);
+
+        given()
+            .queryParam("filterLabels", "team:alpha,env:prod")
+            .when()
+                .get(SUBSCRIPTIONS_PATH)
+            .then()
+                .statusCode(200)
+                .body("items.name", hasItem("labels-match-sub"))
+                .body("items.name", not(hasItem("labels-nomatch-sub")));
+    }
+
+    @Test
     void testPreviewWithProcessEventsFrom() {
         Instant now = Instant.now();
         Instant oldTimestamp = now.minus(7, ChronoUnit.DAYS);

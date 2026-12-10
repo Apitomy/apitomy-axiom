@@ -16,8 +16,8 @@ beforeEach(() => {
 
 describe("SubscriptionsPage", () => {
     it("loads filters and page from the URL", async () => {
-        renderWithRouter(<SubscriptionsPage />, "/?name=sub&page=2");
-        await waitFor(() => expect(api.fetchSubscriptions).toHaveBeenCalledWith(2, 20, "sub"));
+        renderWithRouter(<SubscriptionsPage />, "/?name=sub&labels=a&labels=b&page=2");
+        await waitFor(() => expect(api.fetchSubscriptions).toHaveBeenCalledWith(2, 20, "sub", "a,b"));
         expect(screen.getByText("Filters")).toBeInTheDocument();
     });
 });
