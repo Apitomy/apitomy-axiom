@@ -38,6 +38,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -86,7 +87,7 @@ public class SubscriptionsResourceImpl implements SubscriptionsResource {
      */
     @Override
     public SubscriptionSearchResults listSubscriptions(BigInteger page, BigInteger limit,
-                                                       String filterName) {
+                                                       String filterName, String filterLabels) {
         int pageNum = page != null ? page.intValue() : 1;
         int pageSize = limit != null ? limit.intValue() : 20;
 
@@ -96,6 +97,16 @@ public class SubscriptionsResourceImpl implements SubscriptionsResource {
         if (filterName != null && !filterName.isBlank()) {
             hql.append(" and (lower(name) like :name or lower(description) like :name)");
             params.put("name", "%" + filterName.toLowerCase() + "%");
+        }
+
+        if (filterLabels != null && !filterLabels.isBlank()) {
+            List<String> labels = Arrays.stream(filterLabels.split(","))
+                    .map(String::trim).filter(s -> !s.isEmpty()).toList();
+            hql.append(" and id in (SELECT s.id FROM EventSubscriptionEntity s"
+                    + " JOIN s.labels sl WHERE sl IN :labels"
+                    + " GROUP BY s.id HAVING COUNT(DISTINCT sl) = :labelCount)");
+            params.put("labels", labels);
+            params.put("labelCount", (long) labels.size());
         }
 
         long totalCount = EventSubscriptionEntity.count(hql.toString(), params);

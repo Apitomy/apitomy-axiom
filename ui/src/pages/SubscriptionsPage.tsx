@@ -46,10 +46,14 @@ import type { ListStateConfig } from "../utils/listUrlState";
 
 const FILTER_TYPES: ChipFilterType[] = [
     { value: "name", label: "Name", testId: "subscription-filter-name" },
+    { value: "labels", label: "Labels", testId: "subscription-filter-labels" },
 ];
 
 /** URL binding of this page's filters and paging. */
-const LIST_CONFIG: ListStateConfig = { filterTypes: FILTER_TYPES };
+const LIST_CONFIG: ListStateConfig = {
+    filterTypes: FILTER_TYPES,
+    multiValueFilters: new Set<string>(["labels"]),
+};
 
 export function SubscriptionsPage() {
     const { filters, page, perPage, setFilters, setPage, setPerPage } = useListUrlState(LIST_CONFIG);
@@ -65,26 +69,37 @@ export function SubscriptionsPage() {
     const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
 
     const filterName = filters.find((f) => f.filterBy.value === "name")?.filterValue;
+    const filterLabels = filters
+        .filter((f) => f.filterBy.value === "labels")
+        .map((f) => f.filterValue)
+        .join(",");
     const isFiltered = filters.length > 0;
 
     const load = useCallback(() => {
         setLoading(true);
-        fetchSubscriptions(page, perPage, filterName || undefined)
+        fetchSubscriptions(page, perPage, filterName || undefined, filterLabels || undefined)
             .then((results) => {
                 setSubscriptions(results.items);
                 setTotalCount(results.totalCount);
             })
             .catch(console.error)
             .finally(() => setLoading(false));
-    }, [page, perPage, filterName]);
+    }, [page, perPage, filterName, filterLabels]);
 
     useEffect(() => { load(); }, [load]);
 
     const onAddFilterCriteria = (criteria: ChipFilterCriteria) => {
         if (!criteria.filterValue) return;
-        const withoutSame = filters.filter((f) => f.filterBy.value !== criteria.filterBy.value);
-        withoutSame.push(criteria);
-        setFilters(withoutSame);
+        const updated = filters.filter((f) =>
+            !(f.filterBy.value === criteria.filterBy.value && f.filterValue === criteria.filterValue));
+        if (criteria.filterBy.value === "name") {
+            const withoutName = updated.filter((f) => f.filterBy.value !== "name");
+            withoutName.push(criteria);
+            setFilters(withoutName);
+        } else {
+            updated.push(criteria);
+            setFilters(updated);
+        }
     };
 
     const onRemoveFilterCriteria = (criteria: ChipFilterCriteria) => {
@@ -94,6 +109,14 @@ export function SubscriptionsPage() {
 
     const onClearAllFilters = () => {
         setFilters([]);
+    };
+
+    const addLabelFilter = (label: string) => {
+        const already = filters.some((f) => f.filterBy.value === "labels" && f.filterValue === label);
+        if (!already) {
+            const labelType = FILTER_TYPES.find((t) => t.value === "labels")!;
+            setFilters([...filters, { filterBy: labelType, filterValue: label }]);
+        }
     };
 
     const openCreate = () => {
@@ -205,7 +228,14 @@ export function SubscriptionsPage() {
                                     <Td>
                                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                                             {(s.labels || []).map((label) => (
-                                                <ColoredLabel key={label} isCompact>{label}</ColoredLabel>
+                                                <ColoredLabel key={label} isCompact
+                                                    style={{ cursor: "pointer" }}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        addLabelFilter(label);
+                                                    }}>
+                                                    {label}
+                                                </ColoredLabel>
                                             ))}
                                         </div>
                                     </Td>
