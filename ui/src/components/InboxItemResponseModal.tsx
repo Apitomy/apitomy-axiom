@@ -150,9 +150,12 @@ export function InboxItemResponseModal({ item, onClose, onCompleted }: InboxItem
                 )}
 
                 {item.humanContext?.details && item.humanContext.details.length > 0 && (
-                    <div style={{ marginBottom: "16px" }}>
+                    <ExpandableSection
+                        toggleText={`Inputs (${item.humanContext.details.length})`}
+                        style={{ marginBottom: "16px" }}
+                    >
                         <InboxInputsTable details={item.humanContext.details} />
-                    </div>
+                    </ExpandableSection>
                 )}
 
                 <div style={{ marginBottom: "16px" }}>
