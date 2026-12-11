@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../config/api";
@@ -104,7 +104,7 @@ describe("InboxPage task description", () => {
         expect(dialog.querySelector("em")).toHaveTextContent("text");
     });
 
-    it("shows inputs in a striped table", async () => {
+    it("shows inputs in a striped table inside a collapsed section", async () => {
         vi.mocked(api.fetchInboxItems).mockResolvedValue({ items: [], totalCount: 0 } as
             unknown as api.SearchResults<api.InboxItem>);
         vi.mocked(api.fetchInboxItem).mockResolvedValue({
@@ -113,6 +113,9 @@ describe("InboxPage task description", () => {
         } as api.InboxItem);
         renderAt("/inbox?task=9");
         await screen.findByRole("dialog");
+        const toggle = screen.getByRole("button", { name: "Inputs (1)" });
+        expect(screen.queryByRole("grid", { name: "Task inputs" })).toBeNull();
+        fireEvent.click(toggle);
         expect(screen.getByRole("grid", { name: "Task inputs" }).className).toContain("pf-m-striped");
         expect(screen.getByRole("link", { name: /example\.com/ })).toHaveAttribute("target", "_blank");
     });
