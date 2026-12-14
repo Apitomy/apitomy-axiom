@@ -3,7 +3,7 @@ package io.apitomy.axiom.core.events.model;
 import com.fasterxml.jackson.annotation.JsonCreator;
 
 /**
- * All normalized event types produced by event sources.
+ * Built-in event types produced by event sources and the system.
  */
 public enum EventType {
     // Issue events
@@ -41,7 +41,11 @@ public enum EventType {
     BRANCH_CREATED("branch.created"),
     BRANCH_DELETED("branch.deleted"),
     TAG_CREATED("tag.created"),
-    RELEASE_PUBLISHED("release.published");
+    RELEASE_PUBLISHED("release.published"),
+
+    // Secret lifecycle events
+    SECRET_EXPIRING("secret.expiring"),
+    SECRET_EXPIRED("secret.expired");
 
     private final String value;
 
