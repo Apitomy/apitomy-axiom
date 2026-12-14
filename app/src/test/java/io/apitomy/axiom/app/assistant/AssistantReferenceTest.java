@@ -102,6 +102,26 @@ class AssistantReferenceTest {
     }
 
     @Test
+    void referenceDocumentsInternalSecretEvents() {
+        String ref = generator.generate();
+        assertTrue(ref.contains("### Internal events"), ref);
+        assertTrue(ref.contains("(`github`|`jira`|`axiom`|<SDK-supplied source>)"), ref);
+        assertTrue(ref.contains("`event.source == 'axiom'`"), ref);
+        assertTrue(ref.contains("`event.eventSourceId` `system`"), ref);
+        assertTrue(ref.contains("`secret.expiring`"), ref);
+        assertTrue(ref.contains("`secret.expired`"), ref);
+        assertTrue(ref.contains("`secretId`, `secretName`, `expiresOn`, `daysRemaining`"), ref);
+        assertFalse(ref.contains("(`github`|`jira`), `event.eventSourceId`"), ref);
+    }
+
+    @Test
+    void referencePointsToEventSchemaTools() {
+        String ref = generator.generate();
+        assertTrue(ref.contains("Search event types by keyword with `list_event_types`"), ref);
+        assertTrue(ref.contains("read an event type's envelope and payload fields with `get_event_schema`"), ref);
+    }
+
+    @Test
     void referenceDocumentsNodeMode() {
         String ref = generator.generate();
         assertTrue(ref.contains("run(inputs, ctx)"), ref);

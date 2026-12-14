@@ -67,13 +67,22 @@ class WorkbenchReferenceTest {
     }
 
     @Test
+    void templateAllowsReadingEventSchemas() throws Exception {
+        String tools = template().path("allowedTools").toString();
+        for (String tool : List.of("mcp__workbench__list_event_types", "mcp__workbench__get_event_schema")) {
+            assertTrue(tools.contains("\"" + tool + "\""), tool);
+        }
+    }
+
+    @Test
     void promptCarriesEveryRule() throws Exception {
         String prompt = template().path("systemPrompt").asString();
         for (String rule : List.of(
                 "Edit workflows only with propose_workflow_changes",
                 "as baseRevision",
                 "inspect a real event of that type with get_stream_event and check the expression with evaluate_expression",
-                "If no events of that type exist, say so and use the documented event schema",
+                "- To find which event types exist, search them with list_event_types (e.g. query \"secret\").",
+                "If no events of that type exist, say so and read its schema with get_event_schema",
                 "Prefer node action types for non-AI steps",
                 "Declare an input for everything an action uses",
                 "- You cannot run action types or tools. After creating or changing a node or script action type or a tool, "

@@ -125,6 +125,21 @@ function summarizeEvent(e) {
 }
 
 /**
+ * Filters event type summaries by keywords. Every whitespace- or comma-separated keyword must appear
+ * (case-insensitively) in the event type or its description; an empty query matches everything.
+ * @param {Array<{type: string, description?: string}>} types the event type summaries
+ * @param {string} [query] the keywords
+ * @returns {Array<{type: string, description?: string}>} the matching summaries, in their original order
+ */
+function searchEventTypes(types, query) {
+    const terms = String(query || "").toLowerCase().split(/[\s,]+/).filter(t => t.length > 0);
+    return types.filter(t => {
+        const haystack = `${t.type} ${t.description || ""}`.toLowerCase();
+        return terms.every(term => haystack.includes(term));
+    });
+}
+
+/**
  * Reads a nested value using dot segments and [n] indexes.
  * @param {*} obj the root value
  * @param {string} path e.g. "payload.issue.labels[0].name"
@@ -512,6 +527,47 @@ const TOOLS = [
         },
     },
     {
+        name: "list_event_types",
+        description: "List every event type Axiom can emit or receive (GitHub, Jira and internal Axiom events such as "
+            + "secret.expiring), one 'type — description' line each. Pass query to search by keyword: every "
+            + "keyword must appear in the type or description (e.g. 'secret', 'pull request', 'comment'). "
+            + "Works even when no events of that type have occurred yet. Read-only.",
+        parameters: [
+            { name: "query", type: "string", description: "Optional keywords to search for, separated by spaces", required: false },
+        ],
+        handler: async (args) => {
+            const types = JSON.parse(await axiomApi("GET", "/schemas/events"));
+            const matches = searchEventTypes(types, args.query);
+            if (matches.length === 0) {
+                return `No event types match '${args.query}'. ${types.length} event types exist; `
+                    + "call list_event_types without a query to see them all.";
+            }
+            return matches.map(t => `${t.type} — ${t.description || ""}`.trimEnd()).join("\n");
+        },
+    },
+    {
+        name: "get_event_schema",
+        description: "Get the JSON Schema of an event type: the event envelope (id, type, source, eventSourceId, ref, "
+            + "timestamp, actor) and its payload fields with descriptions and examples. Use it to write EL over "
+            + "event.payload when no real event of that type exists. Optionally narrow to a path such as "
+            + "properties.payload. Read-only.",
+        parameters: [
+            { name: "eventType", type: "string", description: "The event type, e.g. secret.expiring (see list_event_types)", required: true },
+            { name: "path", type: "string", description: "Optional path into the schema", required: false },
+        ],
+        handler: async (args) => {
+            const text = await axiomApi("GET", `/schemas/events/${encodeURIComponent(args.eventType)}`, undefined,
+                { allow404: true });
+            if (text === null) {
+                return `Unknown event type '${args.eventType}'. Use list_event_types to find valid event types.`;
+            }
+            const schema = JSON.parse(text);
+            const value = args.path ? pickPath(schema, args.path) : schema;
+            if (value === undefined) return `Path '${args.path}' not found.`;
+            return JSON.stringify(value, null, 2);
+        },
+    },
+    {
         name: "evaluate_expression",
         description: "Evaluate an expression where it is used, optionally against a stream event and extra context. "
             + "With an eventId, context scopes get context.subject and context.event as a run started from that event would.",
@@ -750,7 +806,7 @@ async function main() {
 
 module.exports = {
     summarizeEvent, pickPath, truncateDeep, formatProblems, suggestionBody, formatRunList, formatRun, formatTrace,
-    formatSubscriptionPreview, formatTestRun, validateArgs, TOOLS,
+    formatSubscriptionPreview, formatTestRun, validateArgs, searchEventTypes, TOOLS,
 };
 
 if (require.main === module) {
