@@ -3,7 +3,8 @@ export type WorkbenchTool = "get_composition" | "get_item" | "upsert_item" | "re
     | "propose_workflow_changes" | "validate_composition" | "suggest_test" | "list_stream_events"
     | "get_stream_event" | "evaluate_expression" | "get_test_run" | "preview_subscription"
     | "list_workflow_runs" | "get_workflow_run" | "get_trace" | "axiom_list_action_types"
-    | "axiom_get_action_type" | "axiom_list_tools" | "axiom_get_tool" | "axiom_list_secrets";
+    | "axiom_get_action_type" | "axiom_list_tools" | "axiom_get_tool" | "axiom_list_secrets"
+    | "list_event_types" | "get_event_schema";
 
 /** Every workbench MCP tool the chat knows how to label (must match the tools declared by server.js). */
 export const WORKBENCH_TOOLS: readonly WorkbenchTool[] = [
@@ -11,6 +12,7 @@ export const WORKBENCH_TOOLS: readonly WorkbenchTool[] = [
     "validate_composition", "suggest_test", "list_stream_events", "get_stream_event", "evaluate_expression",
     "get_test_run", "preview_subscription", "list_workflow_runs", "get_workflow_run", "get_trace",
     "axiom_list_action_types", "axiom_get_action_type", "axiom_list_tools", "axiom_get_tool", "axiom_list_secrets",
+    "list_event_types", "get_event_schema",
 ];
 
 const TOOLS: ReadonlySet<string> = new Set<string>(WORKBENCH_TOOLS);
@@ -19,7 +21,7 @@ const TOOLS: ReadonlySet<string> = new Set<string>(WORKBENCH_TOOLS);
 const READ_ONLY_TOOLS: ReadonlySet<WorkbenchTool> = new Set<WorkbenchTool>([
     "get_composition", "get_item", "validate_composition", "get_test_run", "preview_subscription",
     "list_workflow_runs", "get_workflow_run", "get_trace", "axiom_list_action_types", "axiom_get_action_type",
-    "axiom_list_tools", "axiom_get_tool", "axiom_list_secrets",
+    "axiom_list_tools", "axiom_get_tool", "axiom_list_secrets", "list_event_types", "get_event_schema",
 ]);
 
 const PREFIXES: string[] = ["mcp__workbench__", "workbench_"];
@@ -236,6 +238,15 @@ export function describeToolCall(toolName: string, input: Record<string, unknown
             return card(true, "Read existing action type", name);
         case "axiom_list_secrets":
             return card(true, `Listed ${plural(jsonArrayLength(text), "secret")}`);
+        case "list_event_types": {
+            const query: string = str(input?.query).trim();
+            const n: number = firstLine.startsWith("No event types match") ? 0 : nonEmptyLines(text);
+            return query
+                ? card(true, `Searched event types for “${query}”: ${n} found`)
+                : card(true, `Listed ${plural(n, "event type")}`);
+        }
+        case "get_event_schema":
+            return card(true, "Read event schema", str(input?.eventType));
         default:
             return card(true, "Looked up existing items");
     }

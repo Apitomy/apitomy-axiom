@@ -204,3 +204,65 @@ test("get_test_run fetches the agent view of the run with the session token", as
         delete require.cache[modulePath];
     }
 });
+
+test("searchEventTypes matches every keyword against type and description, case-insensitively", () => {
+    const types = [
+        { type: "issue.closed", description: "An issue was closed." },
+        { type: "secret.expiring", description: "A secret entered its expiration warning window." },
+        { type: "secret.expired", description: "A secret passed its expiration date." },
+    ];
+    assert.deepStrictEqual(helpers.searchEventTypes(types, "").map(t => t.type),
+        ["issue.closed", "secret.expiring", "secret.expired"]);
+    assert.deepStrictEqual(helpers.searchEventTypes(types, "SECRET").map(t => t.type),
+        ["secret.expiring", "secret.expired"]);
+    assert.deepStrictEqual(helpers.searchEventTypes(types, "secret warning").map(t => t.type), ["secret.expiring"]);
+    assert.deepStrictEqual(helpers.searchEventTypes(types, "expir, closed"), []);
+    assert.deepStrictEqual(helpers.searchEventTypes(types, "issue.closed").map(t => t.type), ["issue.closed"]);
+});
+
+test("list_event_types and get_event_schema read the event schema endpoints", async () => {
+    const modulePath = path.resolve(__dirname, "../../main/resources/templates/axiom-workbench-mcp/server.js");
+    const saved = { ...process.env };
+    const savedFetch = global.fetch;
+    process.env.AXIOM_API_URL = "http://axiom.test/api/v1";
+    process.env.AXIOM_SESSION_TOKEN = "tok";
+    delete require.cache[modulePath];
+    const calls = [];
+    try {
+        const bound = require(modulePath);
+        const list = bound.TOOLS.find(t => t.name === "list_event_types");
+        const get = bound.TOOLS.find(t => t.name === "get_event_schema");
+        global.fetch = async (url, opts) => {
+            calls.push({ url, opts });
+            if (url.endsWith("/schemas/events")) {
+                return { ok: true, status: 200, text: async () => JSON.stringify([
+                    { type: "issue.closed", description: "An issue was closed." },
+                    { type: "secret.expiring", description: "A secret entered its expiration warning window." },
+                ]) };
+            }
+            if (url.endsWith("/schemas/events/nope")) return { ok: false, status: 404, text: async () => "" };
+            return { ok: true, status: 200, text: async () => JSON.stringify({
+                description: "A secret entered its expiration warning window.",
+                properties: { payload: { properties: { daysRemaining: { type: "integer" } } } },
+            }) };
+        };
+        assert.strictEqual(await list.handler({}),
+            "issue.closed — An issue was closed.\nsecret.expiring — A secret entered its expiration warning window.");
+        assert.strictEqual(await list.handler({ query: "secret" }),
+            "secret.expiring — A secret entered its expiration warning window.");
+        assert.match(await list.handler({ query: "zebra" }), /^No event types match 'zebra'\. 2 event types/);
+        assert.strictEqual(calls[0].url, "http://axiom.test/api/v1/schemas/events");
+        assert.strictEqual(calls[0].opts.headers["X-Axiom-Session-Token"], "tok");
+
+        const schema = await get.handler({ eventType: "secret.expiring" });
+        assert.match(schema, /"daysRemaining"/);
+        assert.strictEqual(calls.at(-1).url, "http://axiom.test/api/v1/schemas/events/secret.expiring");
+        assert.strictEqual(await get.handler({ eventType: "secret.expiring", path: "properties.payload.properties" }),
+            JSON.stringify({ daysRemaining: { type: "integer" } }, null, 2));
+        assert.match(await get.handler({ eventType: "nope" }), /Unknown event type 'nope'.*list_event_types/);
+    } finally {
+        global.fetch = savedFetch;
+        process.env = saved;
+        delete require.cache[modulePath];
+    }
+});
