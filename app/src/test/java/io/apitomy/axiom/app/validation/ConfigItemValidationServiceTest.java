@@ -7,6 +7,8 @@ import io.apitomy.axiom.core.filters.SubscriptionFilterEvaluator;
 import io.apitomy.axiom.core.services.SecretExpiry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -300,6 +302,19 @@ class ConfigItemValidationServiceTest {
                 && p.message().contains("issue.created")), problems.toString());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"secret.expiring", "secret.expired"})
+    void secretReceiveEventTypeIsRecognized(String eventType) throws Exception {
+        String workflow = VALID_WORKFLOW.replace(
+                "\"type\": \"action\", \"name\": \"Do\", \"config\": {\"actionType\": \"do-it\"}",
+                "\"type\": \"receive-event\", \"name\": \"Wait\", \"config\": {\"eventType\": \""
+                        + eventType + "\"}");
+        List<ConfigProblem> problems = service.validate(ConfigItemType.WORKFLOW, json(workflow),
+                ValidationContext.unchecked());
+        assertFalse(ConfigItemValidationService.hasErrors(problems), problems.toString());
+        assertTrue(problems.stream().noneMatch(p -> p.code().equals("UNKNOWN_EVENT_TYPE")), problems.toString());
+    }
+
     private static ValidationContext withInputs() {
         return new ValidationContext(Set.of(), Set.of(), Set.of("do-it"), Set.of(), Set.of(), Set.of(), Set.of(),
                 Map.of("do-it", Map.of("ref", true, "note", false)));
@@ -395,6 +410,14 @@ class ConfigItemValidationServiceTest {
             {"name": "s", "routing": [{"type": "create-workflow", "workflowDefinitionName": "nope"}]}
             """), ctx);
         assertTrue(problems.stream().anyMatch(p -> p.code().equals("UNKNOWN_WORKFLOW_DEFINITION")));
+    }
+
+    @Test
+    void secretEventTypesInFilterAreRecognized() throws Exception {
+        List<ConfigProblem> problems = service.validate(ConfigItemType.SUBSCRIPTION, json("""
+            {"name": "Secret expiration", "filterExpression": "event.type == 'secret.expiring' || event.type == 'secret.expired'"}
+            """), ValidationContext.unchecked());
+        assertTrue(problems.isEmpty(), problems.toString());
     }
 
     @Test

@@ -10,6 +10,8 @@ import io.apitomy.axiom.core.events.model.NormalizedIssue;
 import io.apitomy.axiom.core.events.model.payloads.IssueClosedPayload;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +65,24 @@ class EventSchemaRegistryTest {
     @Test
     void validEventHasNoErrors() {
         assertEquals(List.of(), registry.validate(closedEvent("closed", "2026-10-21T14:53:07.835Z")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"secret.expiring, 3", "secret.expired, -1"})
+    void validatesSecretExpiryEventPayload(String eventType, int daysRemaining) {
+        JsonNode event = MAPPER.readTree("""
+            {"id": "04f96ff3-6a2c-4766-aa84-27da50fb366f",
+             "sourceEventId": "system-04f96ff3-6a2c-4766-aa84-27da50fb366f",
+             "source": "axiom", "eventSourceId": "system", "type": "%s", "ref": "TOKEN",
+             "timestamp": "2026-11-10T12:00:00Z", "actor": {"login": "system"},
+             "payload": {"secretId": 42, "secretName": "TOKEN", "expiresOn": "2026-11-13T12:00:00Z",
+                         "daysRemaining": %d}}
+            """.formatted(eventType, daysRemaining));
+        assertEquals(List.of(), registry.validate(event));
+
+        ((tools.jackson.databind.node.ObjectNode) event.path("payload")).put("secretId", "not-an-id");
+        List<String> errors = registry.validate(event);
+        assertTrue(errors.stream().anyMatch(e -> e.startsWith("$.payload.secretId")), errors.toString());
     }
 
     @Test
